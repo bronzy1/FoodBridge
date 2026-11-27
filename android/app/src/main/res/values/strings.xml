@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">FoodBridge</string>
+    <string name="tagline">Surplus Food Rescue Coordination</string>
+    <string name="simulated_notice">SIMULATED DATA — Kerala Pilot Prototype</string>
+</resources>

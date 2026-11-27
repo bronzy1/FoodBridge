@@ -1,0 +1,33 @@
+from backend.app.models.entities import (
+    User,
+    Organization,
+    OrganizationVerification,
+    RecipientProfile,
+    Donation,
+    DonationPhoto,
+    DonationClaim,
+    DonationStateTransition,
+    DonationTraceability,
+    SafetyFlag,
+    VolunteerProfile,
+    VolunteerTask,
+    RankingSnapshot,
+    AuditLog,
+)
+
+__all__ = [
+    "User",
+    "Organization",
+    "OrganizationVerification",
+    "RecipientProfile",
+    "Donation",
+    "DonationPhoto",
+    "DonationClaim",
+    "DonationStateTransition",
+    "DonationTraceability",
+    "SafetyFlag",
+    "VolunteerProfile",
+    "VolunteerTask",
+    "RankingSnapshot",
+    "AuditLog",
+]

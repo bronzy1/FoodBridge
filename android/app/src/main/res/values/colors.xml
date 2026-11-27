@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary_forest_green">#191918</color>
+    <color name="deep_green">#111110</color>
+    <color name="fresh_green">#8C7957</color>
+    <color name="soft_sage">#EAE8E2</color>
+    <color name="warm_background">#F6F5F1</color>
+    <color name="pure_white">#FFFFFF</color>
+    <color name="primary_text">#191918</color>
+    <color name="secondary_text">#494842</color>
+    <color name="border_neutral">#E2E0D9</color>
+    <color name="urgent_amber">#8B6B37</color>
+    <color name="danger_red">#B91C1C</color>
+</resources>
