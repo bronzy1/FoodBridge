@@ -111,7 +111,7 @@ private fun readLastKnownLocation(context: Context): GeoPoint? {
 
 /**
  * Interactive OpenStreetMap pickup location picker:
- * - Supports searching places (Nominatim + local Kochi landmark fallback)
+ * - Supports searching places (Nominatim + local Kerala landmark fallback)
  * - Tap anywhere on map to reposition pin & reverse-geocode address
  * - Handles location permission gracefully with clear inline notice if denied
  */
@@ -176,7 +176,7 @@ fun FoodBridgeMapPicker(
                     }
                 },
                 label = { Text("Search neighborhood or landmark") },
-                placeholder = { Text("e.g. Panampilly Nagar, Kaloor") },
+                placeholder = { Text("e.g. Kowdiar, Pattom, Palayam") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     if (isSearching) {
@@ -206,7 +206,7 @@ fun FoodBridgeMapPicker(
                                 onLocationSelected(pt.latitude, pt.longitude, resolved)
                             }
                         } else {
-                            permissionDeniedNote = "GPS fix unavailable; tap map or search a Kochi area below."
+                            permissionDeniedNote = "GPS fix unavailable; tap map or search a Kerala area below."
                         }
                     } else {
                         locationLauncher.launch(

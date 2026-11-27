@@ -350,7 +350,7 @@ class AuthViewModel(
                 put("donor_category", resolvedDonorCategory)
             }
             put("address_line1", address.trim())
-            put("city", "Kochi")
+            put("city", "Thiruvananthapuram")
             put("state", "Kerala")
             put("pincode", "682011")
             put("latitude", latitude)

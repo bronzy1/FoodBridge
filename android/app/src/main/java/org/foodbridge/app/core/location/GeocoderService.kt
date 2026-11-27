@@ -26,24 +26,29 @@ data class PlaceSuggestion(
 object GeocoderService {
     private val gson = Gson()
 
-    val DEFAULT_KOCHI_CENTER = PlaceSuggestion(
-        displayName = "Marine Drive, Kochi, Kerala 682011",
-        latitude = 9.9816,
-        longitude = 76.2798,
+    val DEFAULT_TRIVANDRUM_CENTER = PlaceSuggestion(
+        displayName = "Palayam, Thiruvananthapuram, Kerala 695034",
+        latitude = 8.5022,
+        longitude = 76.9522,
         source = "default"
     )
 
+    val DEFAULT_KOCHI_CENTER = DEFAULT_TRIVANDRUM_CENTER
+
     val KERALA_LANDMARKS = listOf(
-        PlaceSuggestion("Marine Drive, Ernakulam, Kochi 682011", 9.9816, 76.2798, "local"),
-        PlaceSuggestion("Panampilly Nagar, Kochi 682036", 9.9635, 76.2940, "local"),
-        PlaceSuggestion("Kaloor Junction, Kochi 682017", 9.9984, 76.2921, "local"),
-        PlaceSuggestion("Ravipuram, MG Road, Kochi 682016", 9.9620, 76.2890, "local"),
-        PlaceSuggestion("Edappally Toll Junction, Kochi 682024", 10.0240, 76.3080, "local"),
-        PlaceSuggestion("Fort Kochi Beach Road, Kochi 682001", 9.9658, 76.2421, "local"),
-        PlaceSuggestion("Kakkanad Infopark Hub, Kochi 682030", 10.0100, 76.3600, "local"),
-        PlaceSuggestion("Aluva Metro Station, Ernakulam 683101", 10.1095, 76.3495, "local"),
-        PlaceSuggestion("Vyttila Mobility Hub, Kochi 682019", 9.9682, 76.3183, "local"),
-        PlaceSuggestion("Thevara Ferry Road, Kochi 682013", 9.9320, 76.2990, "local")
+        PlaceSuggestion("Kowdiar, Thiruvananthapuram 695003", 8.5241, 76.9602, "local"),
+        PlaceSuggestion("Palayam, Thiruvananthapuram 695034", 8.5022, 76.9522, "local"),
+        PlaceSuggestion("Pattom Junction, Thiruvananthapuram 695004", 8.5205, 76.9428, "local"),
+        PlaceSuggestion("Vazhuthacaud, Thiruvananthapuram 695014", 8.4998, 76.9585, "local"),
+        PlaceSuggestion("Technopark, Kazhakkoottam 695581", 8.5567, 76.8814, "local"),
+        PlaceSuggestion("East Fort, Thiruvananthapuram 695023", 8.4832, 76.9477, "local"),
+        PlaceSuggestion("Kesavadasapuram, Thiruvananthapuram 695004", 8.5284, 76.9372, "local"),
+        PlaceSuggestion("Sasthamangalam, Thiruvananthapuram 695010", 8.5110, 76.9708, "local"),
+        PlaceSuggestion("Medical College, Ulloor, Thiruvananthapuram 695011", 8.5226, 76.9285, "local"),
+        PlaceSuggestion("Peroorkada, Thiruvananthapuram 695005", 8.5364, 76.9687, "local"),
+        PlaceSuggestion("Chinnakada, Kollam 691001", 8.8879, 76.5955, "local"),
+        PlaceSuggestion("Swaraj Round, Thrissur 680001", 10.5276, 76.2144, "local"),
+        PlaceSuggestion("Mavoor Road, Kozhikode 673004", 11.2588, 75.7804, "local")
     )
 
     /**

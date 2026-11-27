@@ -1046,15 +1046,15 @@ fun ConfirmDraftScreen(
     var hoursToConsume by remember { mutableDoubleStateOf(3.5) }
     var pickupAddress by remember(isIndividual) {
         mutableStateOf(
-            if (isIndividual) "Panampilly Nagar, Ernakulam, Kochi 682036"
-            else "Marine Drive, Ernakulam, Kochi 682011"
+            if (isIndividual) "Kowdiar, Thiruvananthapuram, Kerala 695003"
+            else "Palayam, Thiruvananthapuram, Kerala 695034"
         )
     }
     var selectedLat by remember(isIndividual) {
-        mutableDoubleStateOf(if (isIndividual) 9.9690 else 9.9816)
+        mutableDoubleStateOf(if (isIndividual) 8.5241 else 8.5022)
     }
     var selectedLon by remember(isIndividual) {
-        mutableDoubleStateOf(if (isIndividual) 76.2980 else 76.2798)
+        mutableDoubleStateOf(if (isIndividual) 76.9602 else 76.9522)
     }
     var donorDropoffPossible by remember { mutableStateOf(isIndividual) }
 

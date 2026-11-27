@@ -53,7 +53,7 @@ fun DonorEditorialDashboardPreview() {
             ) {
                 EditorialWelcomeHero(
                     eyebrow = "COMMUNITY FOOD SHARING",
-                    title = "Hello, Meera Nair",
+                    title = "Hello, Anjali Menon",
                     subtitle = "Share extra meals safely with nearby volunteers and shelters.",
                     icon = Icons.Default.VolunteerActivism,
                     actionText = "Donate surplus food",
@@ -118,12 +118,12 @@ fun VolunteerDispatchPreview() {
                         portions = 16,
                         claimedQuantity = 16.0,
                         collectedQuantity = 16.0,
-                        pickupAddress = "Panampilly Nagar, Kochi",
-                        pickupLat = 9.9635,
-                        pickupLon = 76.2940,
-                        dropoffAddress = "Ernakulam South Community Kitchen",
-                        dropoffLat = 9.9692,
-                        dropoffLon = 76.2904,
+                        pickupAddress = "Kowdiar, Thiruvananthapuram",
+                        pickupLat = 8.5241,
+                        pickupLon = 76.9602,
+                        dropoffAddress = "Karunalayam Trust, Pattom",
+                        dropoffLat = 8.5205,
+                        dropoffLon = 76.9428,
                         distanceKm = 2.1,
                         estimatedMinutes = 16,
                         consumeBy = "2026-11-26T16:30:00Z"

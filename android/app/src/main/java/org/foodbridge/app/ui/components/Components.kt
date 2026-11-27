@@ -198,7 +198,7 @@ fun FoodBridgeTopBar(
                                 text = {
                                     Column {
                                         Text("Business Donor", fontWeight = FontWeight.Bold)
-                                        Text("Chef Ramesh • Grand Malabar Spice", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Biju Thomas • Azad Kitchen, Palayam", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 },
                                 leadingIcon = { Icon(Icons.Default.Restaurant, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
@@ -211,7 +211,7 @@ fun FoodBridgeTopBar(
                                 text = {
                                     Column {
                                         Text("Individual Donor", fontWeight = FontWeight.Bold)
-                                        Text("Meera Nair • Panampilly Nagar", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Anjali Menon • Kowdiar", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 },
                                 leadingIcon = { Icon(Icons.Default.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
@@ -224,7 +224,7 @@ fun FoodBridgeTopBar(
                                 text = {
                                     Column {
                                         Text("Recipient", fontWeight = FontWeight.Bold)
-                                        Text("Sister Mary • Snehabhavan Shelter", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Fr. Mathews • Karunalayam Trust", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 },
                                 leadingIcon = { Icon(Icons.Default.VolunteerActivism, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
@@ -237,7 +237,7 @@ fun FoodBridgeTopBar(
                                 text = {
                                     Column {
                                         Text("Volunteer", fontWeight = FontWeight.Bold)
-                                        Text("Arun Kumar • Kochi Transport", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Vineeth Krishnan • Kazhakkoottam", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 },
                                 leadingIcon = { Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
@@ -250,7 +250,7 @@ fun FoodBridgeTopBar(
                                 text = {
                                     Column {
                                         Text("Admin", fontWeight = FontWeight.Bold)
-                                        Text("Deepa Nambiar • Safety Officer", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Nithya Rajendran • Safety Officer", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 },
                                 leadingIcon = { Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },

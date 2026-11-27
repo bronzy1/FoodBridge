@@ -116,7 +116,7 @@ object FoodBridgeRepository {
         val don1 = DonationDto(
             id = "don-001",
             donorOrgId = "org-donor-001",
-            donorOrgName = "Grand Malabar Spice Restaurant",
+            donorOrgName = "Azad Hotel & Bakery, Palayam",
             title = "Surplus Kerala Vegetable Biryani & Soya Kurma",
             foodCategory = "COOKED_MEALS",
             vegNonVeg = "VEG",
@@ -131,9 +131,9 @@ object FoodBridgeRepository {
             pickupEndTimestamp = hoursFromNowIso(2.0),
             storageConditionDeclared = "HEATED_WARMER",
             allergensDeclared = listOf("DAIRY", "NUTS"),
-            pickupAddress = "Marine Drive, Kochi, Kerala 682011",
-            latitude = 9.9816,
-            longitude = 76.2798,
+            pickupAddress = "Palayam, Thiruvananthapuram, Kerala 695034",
+            latitude = 8.5022,
+            longitude = 76.9522,
             donorDropoffPossible = false,
             state = "PARTIALLY_CLAIMED",
             rescueRound = 1,
@@ -147,7 +147,7 @@ object FoodBridgeRepository {
         val don2 = DonationDto(
             id = "don-002",
             donorOrgId = "org-donor-002",
-            donorOrgName = "Paragon Coastal Kitchen",
+            donorOrgName = "Sree Padmanabha Catering",
             title = "Malabar Porotta & Vegetable Kurma",
             foodCategory = "COOKED_MEALS",
             vegNonVeg = "VEG",
@@ -162,9 +162,9 @@ object FoodBridgeRepository {
             pickupEndTimestamp = hoursFromNowIso(3.5),
             storageConditionDeclared = "HEATED_WARMER",
             allergensDeclared = listOf("GLUTEN"),
-            pickupAddress = "MG Road, Shenoys, Kochi 682035",
-            latitude = 9.9720,
-            longitude = 76.2840,
+            pickupAddress = "MG Road, Statue, Thiruvananthapuram 695001",
+            latitude = 8.4970,
+            longitude = 76.9490,
             donorDropoffPossible = true,
             state = "AVAILABLE",
             rescueRound = 1,
@@ -178,7 +178,7 @@ object FoodBridgeRepository {
         val don3 = DonationDto(
             id = "don-003",
             donorOrgId = "org-donor-003",
-            donorOrgName = "Cochin Bakery & Confectionery",
+            donorOrgName = "Bread Factory, Vazhuthacaud",
             title = "Assorted Whole Wheat Buns & Sandwich Loaves",
             foodCategory = "BAKERY_AND_BREAD",
             vegNonVeg = "VEG",
@@ -193,9 +193,9 @@ object FoodBridgeRepository {
             pickupEndTimestamp = hoursFromNowIso(12.0),
             storageConditionDeclared = "AMBIENT",
             allergensDeclared = listOf("GLUTEN", "SESAME"),
-            pickupAddress = "Ravipuram Junction, MG Road, Kochi 682016",
-            latitude = 9.9625,
-            longitude = 76.2905,
+            pickupAddress = "Vazhuthacaud Junction, Thiruvananthapuram 695014",
+            latitude = 8.4998,
+            longitude = 76.9585,
             donorDropoffPossible = false,
             state = "AVAILABLE",
             rescueRound = 1,
@@ -209,7 +209,7 @@ object FoodBridgeRepository {
         val don4 = DonationDto(
             id = "don-004",
             donorOrgId = "org-donor-004",
-            donorOrgName = "Gokul Oottupura Banquet Hall",
+            donorOrgName = "Subrahmania Hall Catering, East Fort",
             title = "Kerala Sadhya Surplus (Parippu, Sambar, Aviyal, Rice)",
             foodCategory = "COOKED_MEALS",
             vegNonVeg = "VEG",
@@ -224,9 +224,9 @@ object FoodBridgeRepository {
             pickupEndTimestamp = hoursFromNowIso(1.5),
             storageConditionDeclared = "HEATED_WARMER",
             allergensDeclared = listOf("DAIRY"),
-            pickupAddress = "Stadium Link Road, Kaloor, Kochi 682017",
-            latitude = 9.9980,
-            longitude = 76.2990,
+            pickupAddress = "East Fort Road, Thiruvananthapuram 695023",
+            latitude = 8.4832,
+            longitude = 76.9477,
             donorDropoffPossible = true,
             state = "AVAILABLE",
             rescueRound = 1,
@@ -240,12 +240,12 @@ object FoodBridgeRepository {
         val don5 = DonationDto(
             id = "don-005",
             donorOrgId = null,
-            donorOrgName = "Household Donor • Panampilly Nagar, Kochi",
+            donorOrgName = "Household Donor • Kowdiar, Thiruvananthapuram",
             donorType = "INDIVIDUAL",
             foodSourceType = "HOMEMADE",
             isUnopenedPackaged = null,
             packageExpiryDate = null,
-            donorDisplayLabel = "Household Donor • Panampilly Nagar, Kochi",
+            donorDisplayLabel = "Household Donor • Kowdiar, Thiruvananthapuram",
             title = "Home-Prepared Appam & Coconut Stew",
             foodCategory = "COOKED_MEALS",
             vegNonVeg = "VEG",
@@ -260,9 +260,9 @@ object FoodBridgeRepository {
             pickupEndTimestamp = hoursFromNowIso(3.0),
             storageConditionDeclared = "AMBIENT",
             allergensDeclared = emptyList(),
-            pickupAddress = "Panampilly Nagar, Kochi (Exact street address shared after claim)",
-            latitude = 9.9635,
-            longitude = 76.2940,
+            pickupAddress = "Kowdiar, Thiruvananthapuram (Exact street address shared after claim)",
+            latitude = 8.5241,
+            longitude = 76.9602,
             donorDropoffPossible = true,
             state = "AVAILABLE",
             rescueRound = 1,
@@ -281,7 +281,7 @@ object FoodBridgeRepository {
             donationId = "don-001",
             donationTitle = "Surplus Kerala Vegetable Biryani & Soya Kurma",
             recipientOrgId = "org-recip-001",
-            recipientOrgName = "Snehabhavan Children's Shelter",
+            recipientOrgName = "Karunalayam Trust, Pattom",
             claimedQuantity = 40.0,
             claimedPortions = 40,
             claimStatus = "CLAIMED",
@@ -299,7 +299,7 @@ object FoodBridgeRepository {
             donationId = "don-001",
             donationTitle = "Surplus Kerala Vegetable Biryani & Soya Kurma",
             recipientOrgId = "org-recip-002",
-            recipientOrgName = "Ashraya Senior Care Home",
+            recipientOrgName = "Santhivanam Care Home, Peroorkada",
             claimedQuantity = 35.0,
             claimedPortions = 35,
             claimStatus = "CLAIMED",
@@ -320,13 +320,13 @@ object FoodBridgeRepository {
             claimId = "claim-002",
             donationTitle = "Surplus Kerala Vegetable Biryani & Soya Kurma",
             portions = 35,
-            pickupAddress = "Grand Malabar Spice, Marine Drive, Kochi",
-            pickupLat = 9.9816,
-            pickupLon = 76.2798,
-            dropoffAddress = "Ashraya Senior Care Home, Ravipuram, Kochi",
-            dropoffLat = 9.9620,
-            dropoffLon = 76.2890,
-            distanceKm = 2.4,
+            pickupAddress = "Azad Hotel & Bakery, Palayam, Thiruvananthapuram",
+            pickupLat = 8.5022,
+            pickupLon = 76.9522,
+            dropoffAddress = "Santhivanam Care Home, Peroorkada, Thiruvananthapuram",
+            dropoffLat = 8.5364,
+            dropoffLon = 76.9687,
+            distanceKm = 4.2,
             estimatedMinutes = 18,
             consumeBy = hoursFromNowIso(2.5),
             status = "AVAILABLE"
@@ -337,25 +337,25 @@ object FoodBridgeRepository {
         _verificationQueue.value = listOf(
             mapOf(
                 "verification_id" to "verif-101",
-                "organization_name" to "Kaloor Youth Relief Trust",
+                "organization_name" to "Pattom Community Relief Trust",
                 "org_type" to "COMMUNITY_KITCHEN",
                 "role_type" to "RECIPIENT",
                 "document_type" to "NGO_DARPAN_REGISTRATION",
                 "fssai_license" to "21323145000981",
                 "darpan_id" to "KL/2023/0349182",
-                "address" to "Opp. Kaloor Bus Stand, Kochi 682017",
+                "address" to "Near Pattom Junction, Thiruvananthapuram 695004",
                 "contact_phone" to "+919847099881",
                 "submitted_at" to hoursFromNowIso(-4.0)
             ),
             mapOf(
                 "verification_id" to "verif-102",
-                "organization_name" to "Edappally Annapurna Community Center",
+                "organization_name" to "Ulloor Annadanam Center",
                 "org_type" to "FOOD_BANK",
                 "role_type" to "RECIPIENT",
                 "document_type" to "FSSAI_ANNAPURNA_PERMIT",
                 "fssai_license" to "11321004000329",
                 "darpan_id" to "KL/2022/0192843",
-                "address" to "Near Toll Junction, Edappally, Kochi 682024",
+                "address" to "Medical College Road, Ulloor, Thiruvananthapuram 695011",
                 "contact_phone" to "+919847044321",
                 "submitted_at" to hoursFromNowIso(-12.0)
             )
@@ -380,21 +380,21 @@ object FoodBridgeRepository {
             mapOf(
                 "id" to "audit-001",
                 "action" to "STATE_TRANSITION",
-                "details" to "Donation don-001 moved from AVAILABLE to PARTIALLY_CLAIMED by Snehabhavan (40 portions)",
+                "details" to "Donation don-001 moved from AVAILABLE to PARTIALLY_CLAIMED by Karunalayam Trust (40 portions)",
                 "actor_role" to "RECIPIENT",
                 "timestamp" to hoursFromNowIso(-1.0)
             ),
             mapOf(
                 "id" to "audit-002",
                 "action" to "PUBLISH_CONFIRMED",
-                "details" to "Donation don-002 published by Chef Ramesh Pillai after safety checklist verification",
+                "details" to "Donation don-002 published by Biju Thomas after safety checklist verification",
                 "actor_role" to "DONOR",
                 "timestamp" to hoursFromNowIso(-0.5)
             ),
             mapOf(
                 "id" to "audit-003",
                 "action" to "ORGANIZATION_VERIFIED",
-                "details" to "Grand Malabar Spice Restaurant FSSAI license 11321004000123 approved by Deepa Nambiar",
+                "details" to "Azad Hotel & Bakery FSSAI license 11321004000123 approved by Nithya Rajendran",
                 "actor_role" to "ADMIN",
                 "timestamp" to hoursFromNowIso(-24.0)
             )
@@ -407,7 +407,7 @@ object FoodBridgeRepository {
                 timestamp = currentTimeIso(),
                 recipientPhone = "+919847022222",
                 title = "Donation Match Priority",
-                message = "40 Portions of hot Biryani confirmed for pickup from Grand Malabar Spice Restaurant.",
+                message = "40 Portions of hot Biryani confirmed for pickup from Azad Hotel & Bakery, Palayam.",
                 category = "CLAIM_CONFIRMED",
                 badge = "CLAIM ACTIVE"
             ),
@@ -416,7 +416,7 @@ object FoodBridgeRepository {
                 timestamp = hoursFromNowIso(-0.5),
                 recipientPhone = "+919847011111",
                 title = "Partial Claim Received",
-                message = "Snehabhavan Children's Shelter claimed 40 portions. 25 portions remaining available.",
+                message = "Karunalayam Trust claimed 40 portions. 25 portions remaining available.",
                 category = "DONATION_CLAIMED",
                 badge = "DONATION UPDATE"
             ),
@@ -425,7 +425,7 @@ object FoodBridgeRepository {
                 timestamp = hoursFromNowIso(-1.0),
                 recipientPhone = "+919847033333",
                 title = "Urgent Surplus Available",
-                message = "Gokul Oottupura Banquet listed 120 portions of Kerala Sadhya expiring in under 2 hours.",
+                message = "Subrahmania Hall Catering listed 120 portions of Kerala Sadhya expiring in under 2 hours.",
                 category = "DONATION_PUBLISHED",
                 badge = "URGENT RESCUE"
             )
@@ -435,13 +435,13 @@ object FoodBridgeRepository {
         _volunteerProfile.value = VolunteerProfileDto(
             id = "vol-prof-001",
             userId = "user-vol-001",
-            fullName = "Arjun Menon",
+            fullName = "Vineeth Krishnan",
             phoneNumber = "+919847077777",
             vehicleType = "TWO_WHEELER",
             maxCarryingCapacityKg = 25.0,
             isAvailable = true,
-            currentLat = 9.9740,
-            currentLon = 76.2880,
+            currentLat = 8.5686,
+            currentLon = 76.8731,
             verificationStatus = "VERIFIED",
             idDocumentType = "DRIVING_LICENSE",
             serviceRadiusKm = 15.0,
@@ -453,24 +453,24 @@ object FoodBridgeRepository {
 
         val group1 = RecipientGroupDto(
             id = "grp-001",
-            name = "Ernakulam South Community Kitchen",
-            areaLabel = "Ernakulam South Junction Area, Kochi",
+            name = "East Fort Night Shelter Kitchen",
+            areaLabel = "East Fort, Thiruvananthapuram",
             communityType = "COMMUNITY_KITCHEN",
             approximateHeadcount = 45,
             dietaryNotes = "Veg preferred",
-            latitude = 9.9692,
-            longitude = 76.2904,
+            latitude = 8.4832,
+            longitude = 76.9477,
             createdAt = hoursFromNowIso(-48.0)
         )
         val group2 = RecipientGroupDto(
             id = "grp-002",
-            name = "Mattancherry Harbour Outreach Point",
-            areaLabel = "Mattancherry Ferry Road, West Kochi",
+            name = "Medical College Gate Outreach Point",
+            areaLabel = "Ulloor, Thiruvananthapuram",
             communityType = "OUTREACH_POINT",
             approximateHeadcount = 30,
             dietaryNotes = "Warm dinner meals",
-            latitude = 9.9578,
-            longitude = 76.2590,
+            latitude = 8.5226,
+            longitude = 76.9285,
             createdAt = hoursFromNowIso(-48.0)
         )
         _recipientGroups.value = listOf(group1, group2)
@@ -664,47 +664,47 @@ object FoodBridgeRepository {
             "DONOR" -> UserSession(
                 accessToken = "demo-token-donor",
                 userId = "user-donor-001",
-                fullName = "Chef Ramesh Pillai",
+                fullName = "Biju Thomas",
                 role = "DONOR",
                 organizationId = "org-donor-001",
-                organizationName = "Grand Malabar Spice Restaurant",
+                organizationName = "Azad Hotel & Bakery, Palayam",
                 verificationStatus = "VERIFIED",
                 isDemoOffline = true
             )
             "INDIVIDUAL" -> UserSession(
                 accessToken = "demo-token-individual",
                 userId = "user-indiv-001",
-                fullName = "Meera Nair",
+                fullName = "Anjali Menon",
                 role = "INDIVIDUAL",
                 organizationId = null,
-                organizationName = "Panampilly Nagar Household",
+                organizationName = "Kowdiar Household",
                 verificationStatus = "VERIFIED",
                 isDemoOffline = true
             )
             "RECIPIENT" -> UserSession(
                 accessToken = "demo-token-recipient",
                 userId = "user-recip-001",
-                fullName = "Sister Mary Grace",
+                fullName = "Fr. Mathews George",
                 role = "RECIPIENT",
                 organizationId = "org-recip-001",
-                organizationName = "Snehabhavan Children's Shelter",
+                organizationName = "Karunalayam Trust, Pattom",
                 verificationStatus = "VERIFIED",
                 isDemoOffline = true
             )
             "VOLUNTEER" -> UserSession(
                 accessToken = "demo-token-volunteer",
                 userId = "user-volun-001",
-                fullName = "Arun Kumar",
+                fullName = "Vineeth Krishnan",
                 role = "VOLUNTEER",
                 organizationId = "org-volun-001",
-                organizationName = "Kochi Food Responders",
+                organizationName = "Trivandrum Volunteers",
                 verificationStatus = "VERIFIED",
                 isDemoOffline = true
             )
             "ADMIN" -> UserSession(
                 accessToken = "demo-token-admin",
                 userId = "user-admin-001",
-                fullName = "Deepa Nambiar",
+                fullName = "Nithya Rajendran",
                 role = "ADMIN",
                 organizationId = "org-admin-001",
                 organizationName = "Kerala Food Safety Authority",
@@ -714,10 +714,10 @@ object FoodBridgeRepository {
             else -> UserSession(
                 accessToken = "demo-token-donor",
                 userId = "user-donor-001",
-                fullName = "Chef Ramesh Pillai",
+                fullName = "Biju Thomas",
                 role = "DONOR",
                 organizationId = "org-donor-001",
-                organizationName = "Grand Malabar Spice Restaurant",
+                organizationName = "Azad Hotel & Bakery, Palayam",
                 verificationStatus = "VERIFIED",
                 isDemoOffline = true
             )
@@ -987,9 +987,9 @@ object FoodBridgeRepository {
         // Explicit Demo Offline Mode local creation
         val isIndividual = session.role.equals("INDIVIDUAL", ignoreCase = true)
         val displayLabel = if (isIndividual) {
-            "Household Donor • Kochi"
+            "Household Donor • Thiruvananthapuram"
         } else {
-            RetrofitClient.currentOrgName.ifEmpty { "Grand Malabar Spice Restaurant" }
+            RetrofitClient.currentOrgName.ifEmpty { "Azad Hotel & Bakery, Palayam" }
         }
         val newDonation = DonationDto(
             id = "don-${UUID.randomUUID().toString().take(8)}",

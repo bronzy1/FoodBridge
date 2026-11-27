@@ -282,19 +282,19 @@ private data class DispatchSimulationFrame(
 
 private val simulatedDispatches = listOf(
     DispatchSimulationFrame(
-        route = "Panampilly Nagar  →  Snehabhavan",
+        route = "Kowdiar  →  Karunalayam, Pattom",
         meta = "18 meals · Thermal pack · 6 min ETA",
-        coordinates = "9.9635° N  76.2940° E"
+        coordinates = "8.5241° N  76.9602° E"
     ),
     DispatchSimulationFrame(
-        route = "Fort Kochi Kitchen  →  Mattancherry Aid",
+        route = "Palayam Kitchen  →  East Fort Aid",
         meta = "42 portions · Volunteer en route",
-        coordinates = "9.9658° N  76.2421° E"
+        coordinates = "8.5022° N  76.9522° E"
     ),
     DispatchSimulationFrame(
-        route = "Kakkanad Tech Hub  →  Aluva Shelter",
+        route = "Kazhakkoottam  →  Medical College",
         meta = "25 meals · Cold-chain verified",
-        coordinates = "10.0159° N  76.3419° E"
+        coordinates = "8.5686° N  76.8731° E"
     )
 )
 
@@ -426,7 +426,7 @@ private fun DispatchStageCanvas(
             )
         }
 
-        // Kochi dispatch nodes
+        // Dispatch hub nodes
         val westNode = Offset(w * 0.13f, h * 0.62f)
         val northNode = Offset(w * 0.42f, h * 0.24f)
         val hubNode = focalCenter
@@ -748,7 +748,7 @@ fun OnboardingScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "KOCHI PILOT",
+                                    text = "TRIVANDRUM",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = AuthPalette.Silver,
                                     fontSize = 10.sp,
@@ -1796,7 +1796,7 @@ internal fun LoginScreenContent(
                                         value = regFullName,
                                         onValueChange = { regFullName = it; onClearMessages() },
                                         label = "Full name",
-                                        placeholder = "e.g. Arun Kumar",
+                                        placeholder = "e.g. Vineeth Krishnan",
                                         leadingIcon = {
                                             Icon(Icons.Default.Person, null, modifier = Modifier.size(18.dp))
                                         },
@@ -2130,35 +2130,35 @@ internal fun LoginScreenContent(
 
                                 val demoPersonas = listOf(
                                     DemoPersonaItem(
-                                        name = "Meera Nair",
-                                        subtitle = "Individual Donor · Panampilly Nagar",
+                                        name = "Anjali Menon",
+                                        subtitle = "Individual Donor · Kowdiar",
                                         badge = "Household",
                                         icon = Icons.Default.Home,
                                         roleKey = "INDIVIDUAL"
                                     ),
                                     DemoPersonaItem(
-                                        name = "Chef Ramesh Pillai",
-                                        subtitle = "Business Donor · Grand Malabar Spice",
+                                        name = "Biju Thomas",
+                                        subtitle = "Business Donor · Azad Kitchen, Palayam",
                                         badge = "Business",
                                         icon = Icons.Default.Restaurant,
                                         roleKey = "DONOR"
                                     ),
                                     DemoPersonaItem(
-                                        name = "Sister Mary Grace",
-                                        subtitle = "Recipient · Snehabhavan Shelter",
+                                        name = "Fr. Mathews George",
+                                        subtitle = "Recipient · Karunalayam Trust, Pattom",
                                         badge = "Shelter",
                                         icon = Icons.Default.VolunteerActivism,
                                         roleKey = "RECIPIENT"
                                     ),
                                     DemoPersonaItem(
-                                        name = "Arun Kumar",
-                                        subtitle = "Volunteer · Kochi Responders",
+                                        name = "Vineeth Krishnan",
+                                        subtitle = "Volunteer · Kazhakkoottam",
                                         badge = "Volunteer",
                                         icon = Icons.Default.DirectionsCar,
                                         roleKey = "VOLUNTEER"
                                     ),
                                     DemoPersonaItem(
-                                        name = "Deepa Nambiar",
+                                        name = "Nithya Rajendran",
                                         subtitle = "Admin · Food Safety Officer",
                                         badge = "Admin",
                                         icon = Icons.Default.Shield,
@@ -2513,9 +2513,9 @@ fun OrgRegistrationScreen(
             }
         )
     }
-    var address by remember { mutableStateOf(GeocoderService.DEFAULT_KOCHI_CENTER.displayName) }
-    var selectedLat by remember { mutableStateOf(GeocoderService.DEFAULT_KOCHI_CENTER.latitude) }
-    var selectedLon by remember { mutableStateOf(GeocoderService.DEFAULT_KOCHI_CENTER.longitude) }
+    var address by remember { mutableStateOf(GeocoderService.DEFAULT_TRIVANDRUM_CENTER.displayName) }
+    var selectedLat by remember { mutableStateOf(GeocoderService.DEFAULT_TRIVANDRUM_CENTER.latitude) }
+    var selectedLon by remember { mutableStateOf(GeocoderService.DEFAULT_TRIVANDRUM_CENTER.longitude) }
     var phone by remember { mutableStateOf("+91") }
     var fssaiOrDarpan by remember { mutableStateOf("") }
     var hasColdStorage by remember { mutableStateOf(true) }
@@ -2606,7 +2606,7 @@ fun OrgRegistrationScreen(
                 value = orgName,
                 onValueChange = { orgName = it; authViewModel.clearMessages() },
                 label = { Text(if (effectiveCategory == "BUSINESS") "Business / Kitchen Name" else "Legal Organization Name") },
-                placeholder = { Text("e.g. Grand Malabar Spice / Mercy Home Shelter") },
+                placeholder = { Text("e.g. Azad Kitchen / Karunalayam Trust") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 singleLine = true
@@ -2763,9 +2763,9 @@ fun VolunteerRegistrationScreen(
     var radiusText by remember { mutableStateOf("12") }
     var idDocumentType by remember { mutableStateOf("DRIVING_LICENSE") }
     var idDocumentRef by remember { mutableStateOf("") }
-    var serviceAddress by remember { mutableStateOf("Vyttila Hub, Kochi") }
-    var serviceLat by remember { mutableDoubleStateOf(9.9675) }
-    var serviceLon by remember { mutableDoubleStateOf(76.3185) }
+    var serviceAddress by remember { mutableStateOf("Kazhakkoottam, Thiruvananthapuram") }
+    var serviceLat by remember { mutableDoubleStateOf(8.5686) }
+    var serviceLon by remember { mutableDoubleStateOf(76.8731) }
 
     LaunchedEffect(uiState.orgRegistrationCompleted) {
         if (uiState.orgRegistrationCompleted) {

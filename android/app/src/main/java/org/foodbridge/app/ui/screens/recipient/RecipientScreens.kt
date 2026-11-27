@@ -854,7 +854,7 @@ fun DonationDetailClaimScreen(
                             label = "Estimated Weight"
                         ),
                         EditorialStatItem(
-                            value = offer?.let { "${it.distanceKm} km" } ?: "Kochi",
+                            value = offer?.let { "${it.distanceKm} km" } ?: "Trivandrum",
                             label = "Est. Distance"
                         )
                     )

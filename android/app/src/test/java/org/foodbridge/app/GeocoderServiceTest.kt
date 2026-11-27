@@ -13,33 +13,33 @@ class GeocoderServiceTest {
         val sampleJson = """
             [
               {
-                "lat": "9.9635",
-                "lon": "76.2940",
-                "display_name": "Panampilly Nagar, Ernakulam, Kochi, Kerala, India"
+                "lat": "8.5241",
+                "lon": "76.9602",
+                "display_name": "Kowdiar, Thiruvananthapuram, Kerala, India"
               }
             ]
         """.trimIndent()
         val parsed = GeocoderService.parseNominatimSearchJson(sampleJson)
         assertEquals(1, parsed.size)
-        assertEquals("Panampilly Nagar, Ernakulam, Kochi", parsed.first().displayName)
-        assertEquals(9.9635, parsed.first().latitude, 0.0001)
-        assertEquals(76.2940, parsed.first().longitude, 0.0001)
+        assertEquals("Kowdiar, Thiruvananthapuram, Kerala", parsed.first().displayName)
+        assertEquals(8.5241, parsed.first().latitude, 0.0001)
+        assertEquals(76.9602, parsed.first().longitude, 0.0001)
     }
 
     @Test
-    fun localLandmarksFallbackMatchesKochiNeighborhoods() {
-        val matches = GeocoderService.matchLocalLandmarks("Panampilly")
+    fun localLandmarksFallbackMatchesKeralaNeighborhoods() {
+        val matches = GeocoderService.matchLocalLandmarks("Kowdiar")
         assertTrue(matches.isNotEmpty())
-        assertTrue(matches.first().displayName.contains("Panampilly"))
+        assertTrue(matches.first().displayName.contains("Kowdiar"))
 
-        val nearest = GeocoderService.nearestLocalLandmark(9.9817, 76.2799)
+        val nearest = GeocoderService.nearestLocalLandmark(8.5023, 76.9523)
         assertNotNull(nearest)
-        assertTrue(nearest!!.displayName.contains("Marine Drive"))
+        assertTrue(nearest!!.displayName.contains("Palayam"))
     }
 
     @Test
-    fun haversineKmComputesReasonableKochiDistance() {
-        val dist = GeocoderService.haversineKm(9.9816, 76.2798, 9.9984, 76.2921)
-        assertTrue(dist in 1.5..3.5)
+    fun haversineKmComputesReasonableTrivandrumDistance() {
+        val dist = GeocoderService.haversineKm(8.5022, 76.9522, 8.5241, 76.9602)
+        assertTrue(dist in 2.0..3.5)
     }
 }
