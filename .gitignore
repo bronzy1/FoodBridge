@@ -13,8 +13,10 @@ android/keystore/
 *.keystore
 keystore.properties
 
-# Built APKs & local runtime databases
+# Built APKs (keep ALL APKs folder tracked) & local runtime databases
 *.apk
+!/ALL APKs/
+!/ALL APKs/*.apk
 *.aab
 *.db
 *.sqlite
