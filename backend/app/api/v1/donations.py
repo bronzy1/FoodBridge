@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import List, Optional, Tuple
+import uuid
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from backend.app.core.config import settings
 from backend.app.core.database import get_db
 from backend.app.models.entities import (
     User,
@@ -23,10 +25,15 @@ from backend.app.schemas.dtos import (
     DonationConfirmPublishRequest,
     DonationSafetyReportRequest,
     DonationResponse,
+    PhotoUploadResponse,
     SafetyFlagResponse,
 )
 from backend.app.api.deps import get_current_user, require_roles
-from backend.app.services.ai_vision import AIVisionService
+from backend.app.services.ai_vision import (
+    AIVisionService,
+    detect_image_mime,
+    resolve_local_upload_path,
+)
 from backend.app.services.state_machine import DonationStateMachine
 from backend.app.services.audit_logger import AuditLogger
 from backend.app.services.notifications import NotificationHub
@@ -36,6 +43,39 @@ router = APIRouter(prefix="/donations", tags=["Donations"])
 ALLOWED_FOOD_SOURCE_TYPES = {"HOMEMADE", "PACKAGED_UNOPENED", "COMMERCIAL_PREPARED"}
 ALLOWED_STORAGE_CONDITIONS = {"HEATED_WARMER", "REFRIGERATED", "FROZEN", "AMBIENT"}
 ALLOWED_SAFETY_SEVERITIES = {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
+ALLOWED_UPLOAD_CONTENT_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
+MIME_TO_EXTENSION = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+}
+
+
+def _validate_image_upload(data: bytes, content_type: Optional[str]) -> Tuple[str, str]:
+    if not data:
+        raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
+    if len(data) > settings.MAX_PHOTO_UPLOAD_BYTES:
+        max_mb = settings.MAX_PHOTO_UPLOAD_BYTES // (1024 * 1024)
+        raise HTTPException(
+            status_code=413,
+            detail=f"Image file exceeds maximum allowed size of {max_mb} MB.",
+        )
+
+    normalized_ct = (content_type or "").split(";")[0].strip().lower()
+    if normalized_ct and normalized_ct != "application/octet-stream" and normalized_ct not in ALLOWED_UPLOAD_CONTENT_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported image content type. Allowed formats: JPEG, PNG, WebP.",
+        )
+
+    detected_mime = detect_image_mime(data)
+    if not detected_mime:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid or unsupported image file. Allowed formats: JPEG, PNG, WebP.",
+        )
+
+    return detected_mime, MIME_TO_EXTENSION[detected_mime]
 
 
 def _ensure_utc(dt: datetime) -> datetime:
@@ -132,6 +172,33 @@ async def _assert_donation_owner(
     return True
 
 
+@router.post("/upload-photo", response_model=PhotoUploadResponse, status_code=status.HTTP_201_CREATED)
+async def upload_donation_photo(
+    file: UploadFile = File(...),
+    current_user: User = Depends(require_roles(["DONOR", "INDIVIDUAL", "ADMIN"])),
+):
+    """
+    Accepts a JPEG, PNG, or WebP food photo upload, validates its size and magic bytes,
+    persists it under uploads/donations/, and returns the static /uploads/... path.
+    """
+    contents = await file.read(settings.MAX_PHOTO_UPLOAD_BYTES + 1)
+    mime_type, ext = _validate_image_upload(contents, file.content_type)
+
+    donations_upload_dir = settings.uploads_path / "donations"
+    donations_upload_dir.mkdir(parents=True, exist_ok=True)
+
+    filename = f"{uuid.uuid4().hex}{ext}"
+    target_path = donations_upload_dir / filename
+    target_path.write_bytes(contents)
+
+    return PhotoUploadResponse(
+        photo_url=f"/uploads/donations/{filename}",
+        file_name=filename,
+        mime_type=mime_type,
+        file_size_bytes=len(contents),
+    )
+
+
 @router.post("/ai-draft", response_model=AIDraftItemExtraction)
 async def analyze_photo_draft(
     req: AIDraftAnalysisRequest,
@@ -209,11 +276,21 @@ async def create_donation_draft(
     # Add photos
     if req.photo_urls:
         for p_url in req.photo_urls:
+            mime_type = "image/jpeg"
+            file_size = 2048
+            local_photo = resolve_local_upload_path(p_url)
+            if local_photo is not None and local_photo.is_file():
+                try:
+                    raw = local_photo.read_bytes()
+                    file_size = len(raw)
+                    mime_type = detect_image_mime(raw) or mime_type
+                except OSError:
+                    pass
             photo = DonationPhoto(
                 donation_id=new_donation.id,
                 photo_url=p_url,
-                mime_type="image/jpeg",
-                file_size_bytes=2048,
+                mime_type=mime_type,
+                file_size_bytes=file_size,
             )
             db.add(photo)
 

@@ -100,12 +100,16 @@ object RetrofitClient {
         }
 
     private val authInterceptor = Interceptor { chain ->
-        val requestBuilder = chain.request().newBuilder()
+        val originalRequest = chain.request()
+        val requestBuilder = originalRequest.newBuilder()
         val token = _sessionManager.currentSession?.accessToken
         if (!token.isNullOrBlank()) {
             requestBuilder.addHeader("Authorization", "Bearer $token")
         }
-        requestBuilder.addHeader("Content-Type", "application/json")
+        val isMultipart = originalRequest.body?.contentType()?.type.equals("multipart", ignoreCase = true)
+        if (!isMultipart && originalRequest.header("Content-Type") == null) {
+            requestBuilder.addHeader("Content-Type", "application/json")
+        }
         requestBuilder.addHeader("Accept", "application/json")
         chain.proceed(requestBuilder.build())
     }
@@ -119,8 +123,28 @@ object RetrofitClient {
             .addInterceptor(authInterceptor)
             .addInterceptor(loggingInterceptor)
             .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
             .build()
+    }
+
+    fun resolveMediaUrl(photoUrl: String): String {
+        val trimmed = photoUrl.trim()
+        if (trimmed.isEmpty()) return trimmed
+        if (
+            trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true) ||
+            trimmed.startsWith("content://", ignoreCase = true) ||
+            trimmed.startsWith("file://", ignoreCase = true) ||
+            trimmed.startsWith("/storage/", ignoreCase = true) ||
+            trimmed.startsWith("/data/", ignoreCase = true) ||
+            trimmed.startsWith("/sdcard/", ignoreCase = true)
+        ) {
+            return trimmed
+        }
+        val normalizedBase = baseUrl.trimEnd('/')
+        val normalizedPath = if (trimmed.startsWith("/")) trimmed else "/$trimmed"
+        return "$normalizedBase$normalizedPath"
     }
 
     @Volatile

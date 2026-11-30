@@ -108,6 +108,13 @@ class VerificationReviewRequest(BaseModel):
 # ==========================================
 # DONATION & AI SCHEMAS
 # ==========================================
+class PhotoUploadResponse(BaseModel):
+    photo_url: str
+    file_name: str
+    mime_type: str
+    file_size_bytes: int
+
+
 class AIDraftAnalysisRequest(BaseModel):
     photo_url: str
     notes_hint: Optional[str] = None
@@ -122,6 +129,7 @@ class AIDraftItemExtraction(BaseModel):
     suggested_portions: int
     advisory_notes: str
     disclaimer: str = "AI provides draft extraction only. Human donor verification required."
+    extraction_source: str = "LOCAL_FOOD_DETECTOR"
 
 
 class DonationCreateDraftRequest(BaseModel):

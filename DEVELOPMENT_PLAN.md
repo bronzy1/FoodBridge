@@ -130,7 +130,7 @@ FoodBridge supports **two equally critical distribution channels** and **three o
   - **Status:** Completed
   - **Execution Notes:** Extracted `RoleNavigationConfig` & `BottomNavTab` in `Screen.kt`, updated `FoodBridgeTopBar` (disabling role switching outside demo mode, adaptive Material 3 colors) and `FoodBridgeBottomBar` (nested route selection, Admin Profile tab) in `Components.kt`, and verified with `NavigationConfigTest` via `./gradlew testDebugUnitTest` (BUILD SUCCESSFUL).
 
-- [ ] **P02-T04** `[NEW]` — Apple-inspired Calm Evergreen Design System, Reduced-Motion Engine & OpenStreetMap (`osmdroid`) Map Foundation
+- [x] **P02-T04** `[NEW]` — Apple-inspired Calm Evergreen Design System, Reduced-Motion Engine & OpenStreetMap (`osmdroid`) Map Foundation
   - **Files:** `android/app/build.gradle.kts`, `android/app/src/main/java/org/foodbridge/app/core/theme/Color.kt`, `android/app/src/main/java/org/foodbridge/app/core/theme/Type.kt`, `android/app/src/main/java/org/foodbridge/app/core/theme/Theme.kt`, `android/app/src/main/java/org/foodbridge/app/core/theme/Motion.kt`, `android/app/src/main/java/org/foodbridge/app/ui/components/Components.kt`, `android/app/src/main/java/org/foodbridge/app/ui/components/FoodBridgeMaps.kt`, `android/app/src/main/java/org/foodbridge/app/core/location/GeocoderService.kt`
   - **Prerequisites:** P02-T03, P01-T06
   - **Expected Result:**

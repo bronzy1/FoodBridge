@@ -910,7 +910,7 @@ fun AIDraftAnalysisScreen(
     photoUrl: String,
     notesHint: String,
     donorViewModel: DonorViewModel = viewModel(),
-    onConfirmDraft: (AIDraftExtractionDto) -> Unit,
+    onConfirmDraft: (AIDraftExtractionDto, String) -> Unit,
     onNavigateBack: () -> Unit
 ) {
     val uiState by donorViewModel.uiState.collectAsState()
@@ -936,8 +936,14 @@ fun AIDraftAnalysisScreen(
                 .padding(20.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            if (uiState.isAnalyzingDraft) {
-                StateLoadingView(message = "Analyzing photo & notes via FoodBridge AI...")
+            if (uiState.isUploadingPhoto || uiState.isAnalyzingDraft) {
+                StateLoadingView(
+                    message = if (uiState.isUploadingPhoto) {
+                        "Uploading food photo securely..."
+                    } else {
+                        "Analyzing photo & notes via FoodBridge AI..."
+                    }
+                )
             } else if (uiState.aiError != null) {
                 StateErrorView(
                     title = "AI Extraction Unavailable",
@@ -953,9 +959,15 @@ fun AIDraftAnalysisScreen(
                     Text("Use Local Heuristic Draft Instead")
                 }
             } else uiState.aiExtraction?.let { ext ->
-                if (photoUrl.isNotBlank()) {
+                val activePhotoUrl = uiState.resolvedPhotoUrl?.takeIf { it.isNotBlank() } ?: photoUrl
+                val previewModel = if (FoodBridgeRepository.isLocalPhotoUri(photoUrl)) {
+                    photoUrl
+                } else {
+                    RetrofitClient.resolveMediaUrl(activePhotoUrl)
+                }
+                if (previewModel.isNotBlank()) {
                     AsyncImage(
-                        model = photoUrl,
+                        model = previewModel,
                         contentDescription = "Captured food photo",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
@@ -966,7 +978,38 @@ fun AIDraftAnalysisScreen(
                     Spacer(modifier = Modifier.height(14.dp))
                 }
 
+                uiState.photoUploadWarning?.let { warning ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Photo upload skipped ($warning). Draft generated from your notes.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+
                 // Advisory Banner
+                val sourceLabel = when (ext.extractionSource.uppercase()) {
+                    "GEMINI_VISION_ASSISTED" -> "Gemini Vision Assisted"
+                    else -> "Local Food Detector"
+                }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -976,14 +1019,32 @@ fun AIDraftAnalysisScreen(
                     )
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "AI Draft Parameters Extracted",
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "AI Draft Parameters Extracted",
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = sourceLabel,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -1004,7 +1065,7 @@ fun AIDraftAnalysisScreen(
 
                 Spacer(modifier = Modifier.height(28.dp))
                 Button(
-                    onClick = { onConfirmDraft(ext) },
+                    onClick = { onConfirmDraft(ext, activePhotoUrl) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -1103,6 +1164,19 @@ fun ConfirmDraftScreen(
             )
 
             Spacer(modifier = Modifier.height(16.dp))
+
+            if (photoUrl.isNotBlank()) {
+                AsyncImage(
+                    model = RetrofitClient.resolveMediaUrl(photoUrl),
+                    contentDescription = "Donation photo preview",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+            }
 
             uiState.publishError?.let { err ->
                 Surface(
@@ -1481,7 +1555,17 @@ fun ConfirmDraftScreen(
                 isLoading = uiState.isPublishing,
                 enabled = humanChecklistConfirmed && safetyGuidelinesConfirmed && validQty && title.isNotBlank() && !uiState.isPublishing,
                 onClick = {
-                    val photoList = if (photoUrl.startsWith("http")) listOf(photoUrl) else emptyList()
+                    val isDemoOffline = RetrofitClient.sessionManager.currentSession?.isDemoOffline == true
+                    val photoList = if (
+                        photoUrl.startsWith("http://", ignoreCase = true) ||
+                        photoUrl.startsWith("https://", ignoreCase = true) ||
+                        photoUrl.startsWith("/uploads/", ignoreCase = true) ||
+                        (isDemoOffline && photoUrl.isNotBlank())
+                    ) {
+                        listOf(photoUrl)
+                    } else {
+                        emptyList()
+                    }
                     donorViewModel.publishDonation(
                         title = title,
                         foodCategory = foodCategory,
@@ -1615,6 +1699,19 @@ fun DonationDetailScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                donation.photoUrls.firstOrNull()?.takeIf { it.isNotBlank() }?.let { primaryPhoto ->
+                    Spacer(modifier = Modifier.height(14.dp))
+                    AsyncImage(
+                        model = RetrofitClient.resolveMediaUrl(primaryPhoto),
+                        contentDescription = "Photo of ${donation.title}",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(170.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(20.dp))
 

@@ -47,8 +47,15 @@ class Settings(BaseSettings):
     # CORS
     BACKEND_CORS_ORIGINS: List[str] = ["*"]
     
-    # Gemini AI
+    # Gemini AI & Uploads
     GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    UPLOADS_DIR: str = str(BACKEND_DIR / "uploads")
+    MAX_PHOTO_UPLOAD_BYTES: int = 10 * 1024 * 1024  # 10 MB
+
+    @property
+    def uploads_path(self) -> Path:
+        return Path(self.UPLOADS_DIR)
 
     model_config = SettingsConfigDict(
         case_sensitive=True,

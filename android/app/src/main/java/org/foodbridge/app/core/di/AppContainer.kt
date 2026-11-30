@@ -45,6 +45,7 @@ class AppContainer(context: Context) {
 
     init {
         RetrofitClient.init(sessionManager)
+        FoodBridgeRepository.attachAppContext(appContext)
         FoodBridgeRepository.attachCacheDaos(cachedDonationDao, cachedTaskDao)
     }
 

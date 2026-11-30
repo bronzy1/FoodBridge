@@ -442,59 +442,62 @@ def test_sqlite_migration_upgrades_legacy_donations_table():
     from backend.app.core.database import migrate_schema_if_needed
 
     sync_engine = create_engine("sqlite:///:memory:")
-    with sync_engine.begin() as conn:
-        conn.execute(text("CREATE TABLE users (id VARCHAR(36) PRIMARY KEY)"))
-        conn.execute(text("CREATE TABLE organizations (id VARCHAR(36) PRIMARY KEY)"))
-        conn.execute(text("""
-            CREATE TABLE donations (
-                id VARCHAR(36) PRIMARY KEY,
-                donor_org_id VARCHAR(36) NOT NULL,
-                created_by_user_id VARCHAR(36) NOT NULL,
-                title VARCHAR(200) NOT NULL,
-                food_category VARCHAR(50) NOT NULL,
-                veg_non_veg VARCHAR(20) NOT NULL,
-                total_quantity FLOAT NOT NULL,
-                available_quantity FLOAT NOT NULL,
-                claimed_quantity FLOAT NOT NULL,
-                unit VARCHAR(20) NOT NULL,
-                estimated_portions INTEGER NOT NULL,
-                preparation_timestamp DATETIME NOT NULL,
-                consume_by_timestamp DATETIME NOT NULL,
-                pickup_start_timestamp DATETIME NOT NULL,
-                pickup_end_timestamp DATETIME NOT NULL,
-                storage_condition_declared VARCHAR(50) NOT NULL,
-                allergens_declared JSON,
-                pickup_address TEXT NOT NULL,
-                latitude FLOAT NOT NULL,
-                longitude FLOAT NOT NULL,
-                donor_dropoff_possible BOOLEAN,
-                state VARCHAR(30) NOT NULL,
-                rescue_round INTEGER,
-                safety_flag_count INTEGER,
-                human_listing_confirmed BOOLEAN,
-                additional_notes TEXT,
-                created_at DATETIME,
-                updated_at DATETIME
-            )
-        """))
-        conn.execute(text("""
-            CREATE TABLE safety_flags (
-                id VARCHAR(36) PRIMARY KEY,
-                donation_id VARCHAR(36) NOT NULL,
-                flag_type VARCHAR(50) NOT NULL,
-                severity VARCHAR(20) NOT NULL,
-                is_resolved BOOLEAN
-            )
-        """))
-        migrate_schema_if_needed(conn)
-        cols = {row[1]: row for row in conn.execute(text("PRAGMA table_info('donations')")).fetchall()}
-        assert cols["donor_org_id"][3] == 0  # now nullable!
-        assert "donor_type" in cols
-        assert "food_source_type" in cols
-        assert "package_expiry_date" in cols
-        sf_cols = {row[1] for row in conn.execute(text("PRAGMA table_info('safety_flags')")).fetchall()}
-        assert "reported_by_user_id" in sf_cols
-        assert "description" in sf_cols
+    try:
+        with sync_engine.begin() as conn:
+            conn.execute(text("CREATE TABLE users (id VARCHAR(36) PRIMARY KEY)"))
+            conn.execute(text("CREATE TABLE organizations (id VARCHAR(36) PRIMARY KEY)"))
+            conn.execute(text("""
+                CREATE TABLE donations (
+                    id VARCHAR(36) PRIMARY KEY,
+                    donor_org_id VARCHAR(36) NOT NULL,
+                    created_by_user_id VARCHAR(36) NOT NULL,
+                    title VARCHAR(200) NOT NULL,
+                    food_category VARCHAR(50) NOT NULL,
+                    veg_non_veg VARCHAR(20) NOT NULL,
+                    total_quantity FLOAT NOT NULL,
+                    available_quantity FLOAT NOT NULL,
+                    claimed_quantity FLOAT NOT NULL,
+                    unit VARCHAR(20) NOT NULL,
+                    estimated_portions INTEGER NOT NULL,
+                    preparation_timestamp DATETIME NOT NULL,
+                    consume_by_timestamp DATETIME NOT NULL,
+                    pickup_start_timestamp DATETIME NOT NULL,
+                    pickup_end_timestamp DATETIME NOT NULL,
+                    storage_condition_declared VARCHAR(50) NOT NULL,
+                    allergens_declared JSON,
+                    pickup_address TEXT NOT NULL,
+                    latitude FLOAT NOT NULL,
+                    longitude FLOAT NOT NULL,
+                    donor_dropoff_possible BOOLEAN,
+                    state VARCHAR(30) NOT NULL,
+                    rescue_round INTEGER,
+                    safety_flag_count INTEGER,
+                    human_listing_confirmed BOOLEAN,
+                    additional_notes TEXT,
+                    created_at DATETIME,
+                    updated_at DATETIME
+                )
+            """))
+            conn.execute(text("""
+                CREATE TABLE safety_flags (
+                    id VARCHAR(36) PRIMARY KEY,
+                    donation_id VARCHAR(36) NOT NULL,
+                    flag_type VARCHAR(50) NOT NULL,
+                    severity VARCHAR(20) NOT NULL,
+                    is_resolved BOOLEAN
+                )
+            """))
+            migrate_schema_if_needed(conn)
+            cols = {row[1]: row for row in conn.execute(text("PRAGMA table_info('donations')")).fetchall()}
+            assert cols["donor_org_id"][3] == 0  # now nullable!
+            assert "donor_type" in cols
+            assert "food_source_type" in cols
+            assert "package_expiry_date" in cols
+            sf_cols = {row[1] for row in conn.execute(text("PRAGMA table_info('safety_flags')")).fetchall()}
+            assert "reported_by_user_id" in sf_cols
+            assert "description" in sf_cols
+    finally:
+        sync_engine.dispose()
 
 
 @pytest.mark.asyncio

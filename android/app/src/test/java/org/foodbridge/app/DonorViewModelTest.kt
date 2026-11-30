@@ -8,12 +8,16 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.foodbridge.app.core.network.ApiResult
+import org.foodbridge.app.core.network.RetrofitClient
 import org.foodbridge.app.data.models.AIDraftExtractionDto
 import org.foodbridge.app.data.models.AllocationWithBatchesDto
 import org.foodbridge.app.data.models.DistributionBatchDto
 import org.foodbridge.app.data.models.DonationDto
 import org.foodbridge.app.data.models.ImpactMetricsDto
+import org.foodbridge.app.data.models.PhotoUploadResponseDto
 import org.foodbridge.app.data.models.TraceabilityEvent
+import org.foodbridge.app.data.repository.FoodBridgeRepository
+import org.foodbridge.app.data.repository.PhotoUploadPayload
 import org.foodbridge.app.ui.screens.donor.DonorGateway
 import org.foodbridge.app.ui.screens.donor.DonorViewModel
 import org.junit.After
@@ -75,6 +79,14 @@ class DonorViewModelTest {
         var donationsResult: ApiResult<List<DonationDto>>,
         var impactResult: ApiResult<ImpactMetricsDto> = ApiResult.HttpError(500, "err"),
         var cancelResult: ApiResult<DonationDto> = ApiResult.HttpError(400, "err"),
+        var uploadResult: ApiResult<PhotoUploadResponseDto> = ApiResult.Success(
+            PhotoUploadResponseDto(
+                photoUrl = "/uploads/donations/test-photo.jpg",
+                fileName = "test-photo.jpg",
+                mimeType = "image/jpeg",
+                fileSizeBytes = 1024L
+            )
+        ),
         var aiResult: ApiResult<AIDraftExtractionDto> = ApiResult.HttpError(503, "AI offline"),
         var publishResult: ApiResult<DonationDto> = ApiResult.HttpError(400, "Not allowed"),
         var detailResult: ApiResult<DonationDto> = ApiResult.HttpError(404, "Not found"),
@@ -85,13 +97,26 @@ class DonorViewModelTest {
         var lastLatitude: Double? = null
         var lastLongitude: Double? = null
         var lastPickupAddress: String? = null
+        var uploadCalls = 0
+        var lastUploadedLocalUri: String? = null
+        var analyzeCalls = 0
+        var lastAnalyzedPhotoUrl: String? = null
         override suspend fun refreshDonations(): ApiResult<List<DonationDto>> = donationsResult
         override suspend fun refreshImpact(): ApiResult<ImpactMetricsDto> = impactResult
         override suspend fun cancelDonation(donationId: String, reason: String): ApiResult<DonationDto> = cancelResult
         override suspend fun getDonationDetail(donationId: String): ApiResult<DonationDto> = detailResult
         override suspend fun getDonationTraceability(donationId: String): ApiResult<List<TraceabilityEvent>> = traceResult
         override suspend fun getDonationAllocations(donationId: String): ApiResult<List<AllocationWithBatchesDto>> = allocResult
-        override suspend fun analyzePhotoDraft(photoUrl: String, notesHint: String): ApiResult<AIDraftExtractionDto> = aiResult
+        override suspend fun uploadDonationPhoto(localUri: String): ApiResult<PhotoUploadResponseDto> {
+            uploadCalls += 1
+            lastUploadedLocalUri = localUri
+            return uploadResult
+        }
+        override suspend fun analyzePhotoDraft(photoUrl: String, notesHint: String): ApiResult<AIDraftExtractionDto> {
+            analyzeCalls += 1
+            lastAnalyzedPhotoUrl = photoUrl
+            return aiResult
+        }
         override fun localAiDraftFallback(notesHint: String): AIDraftExtractionDto = AIDraftExtractionDto(
             foodName = "Fallback Biryani",
             suggestedCategory = "COOKED_MEALS",
@@ -441,5 +466,172 @@ class DonorViewModelTest {
         assertEquals(1, vm.uiState.value.allocations.size)
         assertEquals("DIRECT_VOLUNTEER", vm.uiState.value.allocations.first().channelType)
         assertEquals(10.0, vm.uiState.value.allocations.first().confirmedQuantity, 0.001)
+    }
+
+    @Test
+    fun localPhotoUriUploadsBeforeAiDraftAndResolvesServerUrl() = runTest(testDispatcher) {
+        val fake = FakeDonorGateway(
+            donationsResult = ApiResult.Success(emptyList()),
+            uploadResult = ApiResult.Success(
+                PhotoUploadResponseDto(
+                    photoUrl = "/uploads/donations/abc123.jpg",
+                    fileName = "abc123.jpg",
+                    mimeType = "image/jpeg",
+                    fileSizeBytes = 4096L
+                )
+            ),
+            aiResult = ApiResult.Success(
+                AIDraftExtractionDto(
+                    foodName = "Appam & Vegetable Stew",
+                    suggestedCategory = "COOKED_MEALS",
+                    suggestedVegNonVeg = "VEG",
+                    suggestedQuantity = 25.0,
+                    suggestedUnit = "PORTIONS",
+                    suggestedPortions = 25,
+                    advisoryNotes = "Packed cleanly",
+                    disclaimer = "AI advisory only",
+                    extractionSource = "GEMINI_VISION_ASSISTED"
+                )
+            )
+        )
+        val vm = DonorViewModel(fake)
+
+        vm.analyzePhotoDraft("content://media/external/images/media/42", "Appam")
+        advanceUntilIdle()
+
+        assertEquals(1, fake.uploadCalls)
+        assertEquals("content://media/external/images/media/42", fake.lastUploadedLocalUri)
+        assertEquals(1, fake.analyzeCalls)
+        assertEquals("/uploads/donations/abc123.jpg", fake.lastAnalyzedPhotoUrl)
+        assertEquals("/uploads/donations/abc123.jpg", vm.uiState.value.resolvedPhotoUrl)
+        assertEquals("GEMINI_VISION_ASSISTED", vm.uiState.value.aiExtraction?.extractionSource)
+        assertFalse(vm.uiState.value.isUploadingPhoto)
+        assertFalse(vm.uiState.value.isAnalyzingDraft)
+        assertNull(vm.uiState.value.aiError)
+    }
+
+    @Test
+    fun photoUploadHttpErrorFallsBackGracefullyToNotesHintAndLocalDraft() = runTest(testDispatcher) {
+        val fakeWithRemoteNotes = FakeDonorGateway(
+            donationsResult = ApiResult.Success(emptyList()),
+            uploadResult = ApiResult.HttpError(413, "Image file exceeds maximum allowed size of 10 MB."),
+            aiResult = ApiResult.Success(
+                AIDraftExtractionDto(
+                    foodName = "Kerala Sadhya Surplus",
+                    suggestedCategory = "COOKED_MEALS",
+                    suggestedVegNonVeg = "VEG",
+                    suggestedQuantity = 80.0,
+                    suggestedUnit = "PORTIONS",
+                    suggestedPortions = 80,
+                    advisoryNotes = "Hot warmer holding",
+                    disclaimer = "AI advisory only",
+                    extractionSource = "LOCAL_FOOD_DETECTOR"
+                )
+            )
+        )
+        val vmNotes = DonorViewModel(fakeWithRemoteNotes)
+
+        vmNotes.analyzePhotoDraft("file:///data/user/0/org.foodbridge.app/cache/food_capture.jpg", "Sadhya")
+        advanceUntilIdle()
+
+        assertEquals(1, fakeWithRemoteNotes.uploadCalls)
+        assertEquals(1, fakeWithRemoteNotes.analyzeCalls)
+        assertEquals("", fakeWithRemoteNotes.lastAnalyzedPhotoUrl)
+        assertFalse(vmNotes.uiState.value.isUploadingPhoto)
+        assertFalse(vmNotes.uiState.value.isAnalyzingDraft)
+        assertNull(vmNotes.uiState.value.aiError)
+        assertEquals("Image file exceeds maximum allowed size of 10 MB.", vmNotes.uiState.value.photoUploadWarning)
+        assertEquals("Kerala Sadhya Surplus", vmNotes.uiState.value.aiExtraction?.foodName)
+
+        // When both upload and remote ai-draft fail, fall back to localAiDraftFallback without blocking
+        val fakeBothFail = FakeDonorGateway(
+            donationsResult = ApiResult.Success(emptyList()),
+            uploadResult = ApiResult.HttpError(500, "Upload service error"),
+            aiResult = ApiResult.HttpError(503, "AI offline")
+        )
+        val vmLocalFallback = DonorViewModel(fakeBothFail)
+        vmLocalFallback.analyzePhotoDraft("/storage/emulated/0/DCIM/food.jpg", "Biryani")
+        advanceUntilIdle()
+
+        assertEquals(1, fakeBothFail.uploadCalls)
+        assertEquals(1, fakeBothFail.analyzeCalls)
+        assertNull(vmLocalFallback.uiState.value.aiError)
+        assertEquals("Fallback Biryani", vmLocalFallback.uiState.value.aiExtraction?.foodName)
+        assertEquals("Upload service error", vmLocalFallback.uiState.value.photoUploadWarning)
+    }
+
+    @Test
+    fun photoUploadNetworkErrorFallsBackToLocalDraft() = runTest(testDispatcher) {
+        val fake = FakeDonorGateway(
+            donationsResult = ApiResult.Success(emptyList()),
+            uploadResult = ApiResult.NetworkError(ConnectException("offline"), "Server unreachable")
+        )
+        val vm = DonorViewModel(fake)
+
+        vm.analyzePhotoDraft("content://media/external/images/media/99", "Sadhya")
+        advanceUntilIdle()
+
+        assertEquals(1, fake.uploadCalls)
+        assertEquals(0, fake.analyzeCalls)
+        assertTrue(vm.uiState.value.isOffline)
+        assertFalse(vm.uiState.value.isUploadingPhoto)
+        assertFalse(vm.uiState.value.isAnalyzingDraft)
+        assertNull(vm.uiState.value.aiError)
+        assertNull(vm.uiState.value.resolvedPhotoUrl)
+        assertEquals("Server unreachable", vm.uiState.value.photoUploadWarning)
+        assertEquals("Fallback Biryani", vm.uiState.value.aiExtraction?.foodName)
+    }
+
+    @Test
+    fun remotePresetUrlSkipsUploadAndResolvesMediaUrlsCorrectly() = runTest(testDispatcher) {
+        val fake = FakeDonorGateway(
+            donationsResult = ApiResult.Success(emptyList()),
+            aiResult = ApiResult.Success(
+                AIDraftExtractionDto(
+                    foodName = "Vegetable Biryani",
+                    suggestedCategory = "COOKED_MEALS",
+                    suggestedVegNonVeg = "VEG",
+                    suggestedQuantity = 100.0,
+                    suggestedUnit = "PORTIONS",
+                    suggestedPortions = 100,
+                    advisoryNotes = "Hot warmer",
+                    disclaimer = "AI advisory only"
+                )
+            )
+        )
+        val vm = DonorViewModel(fake)
+
+        vm.analyzePhotoDraft("https://storage.foodbridge.in/demo/kerala-biryani.jpg", "Biryani")
+        advanceUntilIdle()
+
+        assertEquals(0, fake.uploadCalls)
+        assertEquals(1, fake.analyzeCalls)
+        assertEquals("https://storage.foodbridge.in/demo/kerala-biryani.jpg", fake.lastAnalyzedPhotoUrl)
+
+        assertTrue(FoodBridgeRepository.isLocalPhotoUri("content://media/1"))
+        assertTrue(FoodBridgeRepository.isLocalPhotoUri("file:///cache/cap.jpg"))
+        assertTrue(FoodBridgeRepository.isLocalPhotoUri("/storage/emulated/0/Pictures/food.jpg"))
+        assertTrue(FoodBridgeRepository.isLocalPhotoUri("/data/user/0/org.foodbridge.app/cache/cap.jpg"))
+        assertFalse(FoodBridgeRepository.isLocalPhotoUri("/uploads/donations/abc.jpg"))
+        assertFalse(FoodBridgeRepository.isLocalPhotoUri("https://storage.foodbridge.in/demo/a.jpg"))
+
+        assertEquals("image/jpeg", FoodBridgeRepository.detectSupportedImageMime(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())))
+        assertEquals("image/png", FoodBridgeRepository.detectSupportedImageMime(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)))
+        assertNull(FoodBridgeRepository.detectSupportedImageMime(byteArrayOf(0x00, 0x01, 0x02, 0x03)))
+
+        val part = FoodBridgeRepository.buildPhotoMultipartPart(
+            PhotoUploadPayload("food.jpg", "image/jpeg", byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))
+        )
+        assertTrue(part.headers?.get("Content-Disposition")?.contains("name=\"file\"") == true)
+
+        RetrofitClient.baseUrl = "http://127.0.0.1:8000/"
+        assertEquals(
+            "http://127.0.0.1:8000/uploads/donations/abc.jpg",
+            RetrofitClient.resolveMediaUrl("/uploads/donations/abc.jpg")
+        )
+        assertEquals(
+            "https://storage.foodbridge.in/demo/a.jpg",
+            RetrofitClient.resolveMediaUrl("https://storage.foodbridge.in/demo/a.jpg")
+        )
     }
 }

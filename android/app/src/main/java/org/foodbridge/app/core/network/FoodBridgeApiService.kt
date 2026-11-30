@@ -1,5 +1,6 @@
 package org.foodbridge.app.core.network
 
+import okhttp3.MultipartBody
 import org.foodbridge.app.data.models.*
 import retrofit2.Response
 import retrofit2.http.*
@@ -27,6 +28,12 @@ interface FoodBridgeApiService {
     suspend fun submitVerification(@Body body: Map<String, String>): Response<Map<String, Any>>
 
     // Donations
+    @Multipart
+    @POST("api/v1/donations/upload-photo")
+    suspend fun uploadDonationPhoto(
+        @Part file: MultipartBody.Part
+    ): Response<PhotoUploadResponseDto>
+
     @POST("api/v1/donations/ai-draft")
     suspend fun analyzePhotoDraft(@Body body: Map<String, String>): Response<AIDraftExtractionDto>
 

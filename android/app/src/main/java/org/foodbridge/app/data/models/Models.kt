@@ -135,6 +135,13 @@ data class ClaimDto(
     @SerializedName("created_at") val createdAt: String
 )
 
+data class PhotoUploadResponseDto(
+    @SerializedName("photo_url") val photoUrl: String,
+    @SerializedName("file_name") val fileName: String,
+    @SerializedName("mime_type") val mimeType: String,
+    @SerializedName("file_size_bytes") val fileSizeBytes: Long
+)
+
 data class AIDraftExtractionDto(
     @SerializedName("food_name") val foodName: String,
     @SerializedName("suggested_category") val suggestedCategory: String,
@@ -143,7 +150,8 @@ data class AIDraftExtractionDto(
     @SerializedName("suggested_unit") val suggestedUnit: String,
     @SerializedName("suggested_portions") val suggestedPortions: Int,
     @SerializedName("advisory_notes") val advisoryNotes: String,
-    @SerializedName("disclaimer") val disclaimer: String
+    @SerializedName("disclaimer") val disclaimer: String,
+    @SerializedName("extraction_source") val extractionSource: String = "LOCAL_FOOD_DETECTOR"
 )
 
 data class ImpactMetricsDto(

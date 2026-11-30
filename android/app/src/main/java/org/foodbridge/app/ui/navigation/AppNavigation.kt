@@ -301,8 +301,11 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 AIDraftAnalysisScreen(
                     photoUrl = pendingPhotoUrl,
                     notesHint = pendingNotesHint,
-                    onConfirmDraft = { ext ->
+                    onConfirmDraft = { ext, resolvedUrl ->
                         currentExtraction = ext
+                        if (resolvedUrl.isNotBlank()) {
+                            pendingPhotoUrl = resolvedUrl
+                        }
                         navController.navigate(Screen.ConfirmDraft.route)
                     },
                     onNavigateBack = { navController.popBackStack() }

@@ -1,8 +1,17 @@
 package org.foodbridge.app.data.repository
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.foodbridge.app.core.database.CachedDonationDao
 import org.foodbridge.app.core.database.CachedDonationEntity
 import org.foodbridge.app.core.database.CachedTaskDao
@@ -11,10 +20,22 @@ import org.foodbridge.app.core.network.ApiResult
 import org.foodbridge.app.core.network.RetrofitClient
 import org.foodbridge.app.core.session.UserSession
 import org.foodbridge.app.data.models.*
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
 
+data class PhotoUploadPayload(
+    val fileName: String,
+    val mimeType: String,
+    val bytes: ByteArray
+)
+
 object FoodBridgeRepository {
+
+    private const val MAX_PHOTO_UPLOAD_BYTES = 10 * 1024 * 1024
+    private const val RECOMPRESS_THRESHOLD_BYTES = 4 * 1024 * 1024
+    private const val MAX_UPLOAD_DIMENSION_PX = 1600
 
     private val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
         timeZone = TimeZone.getTimeZone("UTC")
@@ -68,9 +89,15 @@ object FoodBridgeRepository {
     val channelSummary: StateFlow<ChannelSummaryDto> = _channelSummary.asStateFlow()
 
     @Volatile
+    private var appContext: Context? = null
+    @Volatile
     private var donationDao: CachedDonationDao? = null
     @Volatile
     private var taskDao: CachedTaskDao? = null
+
+    fun attachAppContext(context: Context) {
+        appContext = context.applicationContext
+    }
 
     fun attachCacheDaos(donationCache: CachedDonationDao, taskCache: CachedTaskDao) {
         donationDao = donationCache
@@ -845,6 +872,160 @@ object FoodBridgeRepository {
                 result
             }
         }
+    }
+
+    fun isLocalPhotoUri(photoUrl: String): Boolean {
+        val trimmed = photoUrl.trim()
+        if (trimmed.isEmpty()) return false
+        if (
+            trimmed.startsWith("content://", ignoreCase = true) ||
+            trimmed.startsWith("file://", ignoreCase = true)
+        ) {
+            return true
+        }
+        if (
+            trimmed.startsWith("/uploads/", ignoreCase = true) ||
+            trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            return false
+        }
+        return trimmed.startsWith("/storage/", ignoreCase = true) ||
+            trimmed.startsWith("/data/", ignoreCase = true) ||
+            trimmed.startsWith("/sdcard/", ignoreCase = true) ||
+            runCatching { File(trimmed).isFile }.getOrDefault(false)
+    }
+
+    fun detectSupportedImageMime(bytes: ByteArray): String? {
+        if (bytes.size >= 3 &&
+            bytes[0] == 0xFF.toByte() &&
+            bytes[1] == 0xD8.toByte() &&
+            bytes[2] == 0xFF.toByte()
+        ) {
+            return "image/jpeg"
+        }
+        if (bytes.size >= 8 &&
+            bytes[0] == 0x89.toByte() &&
+            bytes[1] == 0x50.toByte() &&
+            bytes[2] == 0x4E.toByte() &&
+            bytes[3] == 0x47.toByte() &&
+            bytes[4] == 0x0D.toByte() &&
+            bytes[5] == 0x0A.toByte() &&
+            bytes[6] == 0x1A.toByte() &&
+            bytes[7] == 0x0A.toByte()
+        ) {
+            return "image/png"
+        }
+        if (bytes.size >= 12 &&
+            bytes[0] == 0x52.toByte() &&
+            bytes[1] == 0x49.toByte() &&
+            bytes[2] == 0x46.toByte() &&
+            bytes[3] == 0x46.toByte() &&
+            bytes[8] == 0x57.toByte() &&
+            bytes[9] == 0x45.toByte() &&
+            bytes[10] == 0x42.toByte() &&
+            bytes[11] == 0x50.toByte()
+        ) {
+            return "image/webp"
+        }
+        return null
+    }
+
+    fun buildPhotoMultipartPart(payload: PhotoUploadPayload): MultipartBody.Part {
+        val requestBody = payload.bytes.toRequestBody(payload.mimeType.toMediaType())
+        return MultipartBody.Part.createFormData("file", payload.fileName, requestBody)
+    }
+
+    private fun extensionForMime(mimeType: String): String = when (mimeType) {
+        "image/png" -> ".png"
+        "image/webp" -> ".webp"
+        else -> ".jpg"
+    }
+
+    private suspend fun readPhotoPayload(uriString: String): PhotoUploadPayload? = withContext(Dispatchers.IO) {
+        val trimmed = uriString.trim()
+        val parsed = runCatching { Uri.parse(trimmed) }.getOrNull() ?: return@withContext null
+        val rawBytes = when (parsed.scheme?.lowercase(Locale.US)) {
+            "file" -> parsed.path?.let { File(it) }?.takeIf { it.isFile }?.let {
+                runCatching { it.readBytes() }.getOrNull()
+            }
+            "content" -> appContext?.contentResolver?.let { resolver ->
+                runCatching { resolver.openInputStream(parsed)?.use { it.readBytes() } }.getOrNull()
+            }
+            null -> File(trimmed).takeIf { it.isFile }?.let {
+                runCatching { it.readBytes() }.getOrNull()
+            }
+            else -> null
+        } ?: return@withContext null
+
+        if (rawBytes.isEmpty()) return@withContext null
+
+        val detectedMime = detectSupportedImageMime(rawBytes)
+        val compressedJpeg = runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, bounds)
+            val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+            if (maxSide <= 0) return@runCatching null
+            var sampleSize = 1
+            while (maxSide / sampleSize > MAX_UPLOAD_DIMENSION_PX) {
+                sampleSize *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val bitmap = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOpts)
+                ?: return@runCatching null
+            try {
+                ByteArrayOutputStream().use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                    out.toByteArray()
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        }.getOrNull()
+
+        if (compressedJpeg != null && compressedJpeg.isNotEmpty() && compressedJpeg.size <= MAX_PHOTO_UPLOAD_BYTES) {
+            return@withContext PhotoUploadPayload(
+                fileName = "food_photo.jpg",
+                mimeType = "image/jpeg",
+                bytes = compressedJpeg
+            )
+        }
+
+        if (detectedMime != null && rawBytes.size <= MAX_PHOTO_UPLOAD_BYTES) {
+            return@withContext PhotoUploadPayload(
+                fileName = "food_photo${extensionForMime(detectedMime)}",
+                mimeType = detectedMime,
+                bytes = rawBytes
+            )
+        }
+        null
+    }
+
+    suspend fun uploadDonationPhotoResult(localUriString: String): ApiResult<PhotoUploadResponseDto> {
+        val session = RetrofitClient.sessionManager.currentSession
+        if (session?.isDemoOffline == true) {
+            return ApiResult.Success(
+                PhotoUploadResponseDto(
+                    photoUrl = localUriString,
+                    fileName = "demo-local.jpg",
+                    mimeType = "image/jpeg",
+                    fileSizeBytes = 0L
+                )
+            )
+        }
+        val payload = readPhotoPayload(localUriString)
+            ?: return ApiResult.HttpError(
+                400,
+                "Could not read selected photo. Please use a JPEG, PNG, or WebP image under 10 MB."
+            )
+        val part = buildPhotoMultipartPart(payload)
+        val result = RetrofitClient.execute { it.uploadDonationPhoto(part) }
+        when (result) {
+            is ApiResult.Success -> _isBackendOnline.value = true
+            is ApiResult.NetworkError -> _isBackendOnline.value = false
+            is ApiResult.HttpError -> Unit
+        }
+        return result
     }
 
     suspend fun analyzePhotoDraftResult(

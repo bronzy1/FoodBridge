@@ -30,6 +30,8 @@ __pycache__/
 .pytest_cache/
 .env
 .env.*
+backend/uploads/*
+!backend/uploads/.gitkeep
 
 # OS / editor noise
 .DS_Store

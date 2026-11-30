@@ -12,6 +12,7 @@ import org.foodbridge.app.data.models.AIDraftExtractionDto
 import org.foodbridge.app.data.models.AllocationWithBatchesDto
 import org.foodbridge.app.data.models.DonationDto
 import org.foodbridge.app.data.models.ImpactMetricsDto
+import org.foodbridge.app.data.models.PhotoUploadResponseDto
 import org.foodbridge.app.data.models.TraceabilityEvent
 import org.foodbridge.app.data.repository.FoodBridgeRepository
 
@@ -23,6 +24,9 @@ interface DonorGateway {
     suspend fun getDonationTraceability(donationId: String): ApiResult<List<TraceabilityEvent>>
     suspend fun getDonationAllocations(donationId: String): ApiResult<List<AllocationWithBatchesDto>> =
         ApiResult.Success(emptyList())
+    fun isLocalPhotoUri(photoUrl: String): Boolean = FoodBridgeRepository.isLocalPhotoUri(photoUrl)
+    suspend fun uploadDonationPhoto(localUri: String): ApiResult<PhotoUploadResponseDto> =
+        ApiResult.HttpError(400, "Photo upload unavailable")
     suspend fun analyzePhotoDraft(photoUrl: String, notesHint: String): ApiResult<AIDraftExtractionDto>
     fun localAiDraftFallback(notesHint: String): AIDraftExtractionDto
     suspend fun createAndPublishDonation(
@@ -66,6 +70,12 @@ object RepositoryDonorGateway : DonorGateway {
 
     override suspend fun getDonationAllocations(donationId: String): ApiResult<List<AllocationWithBatchesDto>> =
         FoodBridgeRepository.getDonationAllocationsResult(donationId)
+
+    override fun isLocalPhotoUri(photoUrl: String): Boolean =
+        FoodBridgeRepository.isLocalPhotoUri(photoUrl)
+
+    override suspend fun uploadDonationPhoto(localUri: String): ApiResult<PhotoUploadResponseDto> =
+        FoodBridgeRepository.uploadDonationPhotoResult(localUri)
 
     override suspend fun analyzePhotoDraft(photoUrl: String, notesHint: String): ApiResult<AIDraftExtractionDto> =
         FoodBridgeRepository.analyzePhotoDraftResult(photoUrl, notesHint)
@@ -127,6 +137,9 @@ data class DonorDashboardUiState(
     val actionMessage: String? = null,
     val isOffline: Boolean = false,
     val isAnalyzingDraft: Boolean = false,
+    val isUploadingPhoto: Boolean = false,
+    val resolvedPhotoUrl: String? = null,
+    val photoUploadWarning: String? = null,
     val aiExtraction: AIDraftExtractionDto? = null,
     val aiError: String? = null,
     val isPublishing: Boolean = false,
@@ -246,16 +259,112 @@ class DonorViewModel(
 
     fun analyzePhotoDraft(photoUrl: String, notesHint: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isAnalyzingDraft = true, aiError = null, aiExtraction = null) }
-            when (val res = gateway.analyzePhotoDraft(photoUrl, notesHint)) {
+            val needsUpload = gateway.isLocalPhotoUri(photoUrl)
+            _uiState.update {
+                it.copy(
+                    isUploadingPhoto = needsUpload,
+                    isAnalyzingDraft = true,
+                    aiError = null,
+                    photoUploadWarning = null,
+                    aiExtraction = null,
+                    resolvedPhotoUrl = photoUrl
+                )
+            }
+
+            var targetPhotoUrl = photoUrl
+            var uploadFailed = false
+            if (needsUpload) {
+                when (val uploadRes = gateway.uploadDonationPhoto(photoUrl)) {
+                    is ApiResult.Success -> {
+                        targetPhotoUrl = uploadRes.data.photoUrl
+                        _uiState.update {
+                            it.copy(
+                                isUploadingPhoto = false,
+                                resolvedPhotoUrl = targetPhotoUrl
+                            )
+                        }
+                    }
+                    is ApiResult.HttpError -> {
+                        uploadFailed = true
+                        targetPhotoUrl = ""
+                        _uiState.update {
+                            it.copy(
+                                isUploadingPhoto = false,
+                                resolvedPhotoUrl = null,
+                                photoUploadWarning = uploadRes.detail
+                            )
+                        }
+                    }
+                    is ApiResult.NetworkError -> {
+                        _uiState.update {
+                            it.copy(
+                                isUploadingPhoto = false,
+                                isAnalyzingDraft = false,
+                                resolvedPhotoUrl = null,
+                                photoUploadWarning = uploadRes.message,
+                                aiError = null,
+                                aiExtraction = gateway.localAiDraftFallback(notesHint),
+                                isOffline = true
+                            )
+                        }
+                        return@launch
+                    }
+                }
+            }
+
+            when (val res = gateway.analyzePhotoDraft(targetPhotoUrl, notesHint)) {
                 is ApiResult.Success -> {
-                    _uiState.update { it.copy(isAnalyzingDraft = false, aiExtraction = res.data) }
+                    _uiState.update {
+                        it.copy(
+                            isUploadingPhoto = false,
+                            isAnalyzingDraft = false,
+                            aiExtraction = res.data,
+                            aiError = null,
+                            resolvedPhotoUrl = targetPhotoUrl.takeIf { url -> url.isNotBlank() }
+                        )
+                    }
                 }
                 is ApiResult.HttpError -> {
-                    _uiState.update { it.copy(isAnalyzingDraft = false, aiError = res.detail) }
+                    if (uploadFailed) {
+                        _uiState.update {
+                            it.copy(
+                                isUploadingPhoto = false,
+                                isAnalyzingDraft = false,
+                                aiError = null,
+                                aiExtraction = gateway.localAiDraftFallback(notesHint)
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isUploadingPhoto = false,
+                                isAnalyzingDraft = false,
+                                aiError = res.detail
+                            )
+                        }
+                    }
                 }
                 is ApiResult.NetworkError -> {
-                    _uiState.update { it.copy(isAnalyzingDraft = false, aiError = res.message, isOffline = true) }
+                    if (uploadFailed) {
+                        _uiState.update {
+                            it.copy(
+                                isUploadingPhoto = false,
+                                isAnalyzingDraft = false,
+                                aiError = null,
+                                aiExtraction = gateway.localAiDraftFallback(notesHint),
+                                isOffline = true
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isUploadingPhoto = false,
+                                isAnalyzingDraft = false,
+                                aiError = res.message,
+                                isOffline = true
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -266,6 +375,7 @@ class DonorViewModel(
             it.copy(
                 isAnalyzingDraft = false,
                 aiError = null,
+                photoUploadWarning = null,
                 aiExtraction = gateway.localAiDraftFallback(notesHint)
             )
         }
@@ -422,6 +532,14 @@ class DonorViewModel(
     }
 
     fun clearMessages() {
-        _uiState.update { it.copy(errorMessage = null, actionMessage = null, publishError = null, aiError = null) }
+        _uiState.update {
+            it.copy(
+                errorMessage = null,
+                actionMessage = null,
+                publishError = null,
+                aiError = null,
+                photoUploadWarning = null
+            )
+        }
     }
 }

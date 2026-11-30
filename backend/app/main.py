@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from backend.app.core.config import settings
 from backend.app.core.database import engine, Base, migrate_schema_if_needed
 import backend.app.models.entities  # Ensure all models are registered
@@ -20,6 +21,7 @@ from backend.app.api.v1.distributions import router as distributions_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings.uploads_path.mkdir(parents=True, exist_ok=True)
     # Create tables on startup and apply idempotent schema migrations
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -33,6 +35,10 @@ app = FastAPI(
     description="FoodBridge API: Surplus food rescue coordination layer for the Indian context (Kerala).",
     lifespan=lifespan,
 )
+
+# Static uploads serving
+settings.uploads_path.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(settings.uploads_path), check_dir=False), name="uploads")
 
 # CORS
 app.add_middleware(

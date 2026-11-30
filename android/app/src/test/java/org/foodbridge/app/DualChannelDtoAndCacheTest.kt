@@ -3,10 +3,12 @@ package org.foodbridge.app
 import com.google.gson.Gson
 import org.foodbridge.app.core.database.CachedDonationEntity
 import org.foodbridge.app.core.database.CachedTaskEntity
+import org.foodbridge.app.data.models.AIDraftExtractionDto
 import org.foodbridge.app.data.models.AllocationWithBatchesDto
 import org.foodbridge.app.data.models.ChannelSummaryDto
 import org.foodbridge.app.data.models.DonationDto
 import org.foodbridge.app.data.models.ImpactMetricsDto
+import org.foodbridge.app.data.models.PhotoUploadResponseDto
 import org.foodbridge.app.data.models.VolunteerRankedOfferDto
 import org.foodbridge.app.data.models.VolunteerTaskDto
 import org.junit.Assert.assertEquals
@@ -227,5 +229,38 @@ class DualChannelDtoAndCacheTest {
         assertEquals(task.taskId, restoredTask.taskId)
         assertEquals(task.channelType, restoredTask.channelType)
         assertEquals(8.0, restoredTask.collectedQuantity, 0.001)
+    }
+
+    @Test
+    fun gsonDeserializesPhotoUploadAndGeminiVisionExtraction() {
+        val uploadJson = """
+            {
+              "photo_url": "/uploads/donations/0a1b2c3d.jpg",
+              "file_name": "0a1b2c3d.jpg",
+              "mime_type": "image/jpeg",
+              "file_size_bytes": 123456
+            }
+        """.trimIndent()
+        val upload = gson.fromJson(uploadJson, PhotoUploadResponseDto::class.java)
+        assertEquals("/uploads/donations/0a1b2c3d.jpg", upload.photoUrl)
+        assertEquals("image/jpeg", upload.mimeType)
+        assertEquals(123456L, upload.fileSizeBytes)
+
+        val aiJson = """
+            {
+              "food_name": "Kerala Sadhya",
+              "suggested_category": "COOKED_MEALS",
+              "suggested_veg_non_veg": "VEG",
+              "suggested_quantity": 60.0,
+              "suggested_unit": "PORTIONS",
+              "suggested_portions": 60,
+              "advisory_notes": "Keep hot",
+              "disclaimer": "AI provides draft extraction only. Human donor verification required.",
+              "extraction_source": "GEMINI_VISION_ASSISTED"
+            }
+        """.trimIndent()
+        val ai = gson.fromJson(aiJson, AIDraftExtractionDto::class.java)
+        assertEquals("GEMINI_VISION_ASSISTED", ai.extractionSource)
+        assertEquals(60, ai.suggestedPortions)
     }
 }
