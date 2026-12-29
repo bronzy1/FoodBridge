@@ -1,3 +1,4 @@
+from statistics import median
 from fastapi import APIRouter, Depends
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -107,6 +108,17 @@ async def get_system_impact_metrics(
         if total_donations > 0 else 0.0
     )
 
+    from datetime import timezone
+    durations_min = []
+    for c in delivered_claims:
+        if c.handover_verified_at and c.created_at:
+            hv = c.handover_verified_at if c.handover_verified_at.tzinfo else c.handover_verified_at.replace(tzinfo=timezone.utc)
+            cr = c.created_at if c.created_at.tzinfo else c.created_at.replace(tzinfo=timezone.utc)
+            delta_min = (hv - cr).total_seconds() / 60.0
+            if delta_min >= 0:
+                durations_min.append(delta_min)
+    median_claim_minutes = round(float(median(durations_min)), 1) if durations_min else 0.0
+
     status_label = settings.SIMULATED_DATA_BANNER if (has_simulated or total_donations == 0) else "REPORTED DELIVERED RECORDS"
 
     return ImpactMetricsResponse(
@@ -133,7 +145,7 @@ async def get_system_impact_metrics(
         estimated_meals_rescued=confirmed_meals_rescued,
         configured_kg_per_meal=settings.KG_PER_MEAL,
         claim_completion_rate_percent=claim_rate,
-        median_claim_minutes=18.5,
+        median_claim_minutes=median_claim_minutes,
         active_donations_count=active_donations_count,
         completed_rescues_count=completed_rescues_count,
         expired_donations_count=expired_donations_count,

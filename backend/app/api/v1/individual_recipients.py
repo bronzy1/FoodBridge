@@ -156,9 +156,9 @@ async def get_individual_recipient_profile_restricted(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    FR-13 access control: only the profile owner, an ADMIN, or a volunteer/donor
+    FR-13 access control: only the profile owner, an ADMIN, or a volunteer
     actively assigned to a task for this recipient may inspect the profile;
-    exact address/phone are hidden unless authorized task participant or owner/admin.
+    exact address/phone are hidden from everyone else (including donors).
     """
     res = await db.execute(
         select(IndividualRecipientProfile).where(IndividualRecipientProfile.id == profile_id)
