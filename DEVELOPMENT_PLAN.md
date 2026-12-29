@@ -1,20 +1,29 @@
-# FoodBridge — Task-by-Task Development Roadmap (Complete Redesign & Release)
+# FoodBridge — Task-by-Task Development Roadmap (PRD v2.0 & Historical Record)
 
-> **Generated from full repository audit, Material 3 / Accessibility / Edge-to-Edge / Performance skills, and Stitch MCP visual system (`projects/7365041321569364558`, Design System `assets/10576805308240105439`)**.
-> **Final Deliverable:** Signed, installable Release APK at `~/Projects/FoodBridge/FoodBridge.apk`.
+> **PRD v2.0 Alignment (December 2026):** This project is now aligned to **FoodBridge PRD v2.0** — see [PRD_V2_ALIGNMENT.md](./PRD_V2_ALIGNMENT.md) for the authoritative vision, 5 roles, dual recipient pathways (**Organization** & **Direct Individual**), §10 design tokens (`#F7F5EF` Warm Ivory, `#244C3A` Forest Green, `#A7B99E` Sage, `#E7B873` Harvest, `#252923` Charcoal, `#D9DED6` Divider), §9 explainable rules-based matching (35/30/25/10 — **not** AI), FR-01..FR-26 traceability matrix (**Implemented** vs **Planned/Assumed**), §14/§20 honesty & privacy guardrails (no guaranteed food safety, no unverified partnerships/background checks, no unvalidated CO₂ claims, simulated data labeling), and §19 Open Decisions.
+>
+> **Historical Phases Notice:** Phases `P01`–`P15` below preserve the original task-by-task execution log (`v0.1`–`v0.5.0`, baseline `22/22` pytest and `55/55` Android unit tests per [CHANGELOG.md](./CHANGELOG.md)). Earlier references inside historical execution notes to Stitch Evergreen/monochrome tokens or Kochi seed data reflect those prior milestones and are superseded by PRD v2.0 (Thiruvananthapuram / Kerala context, dual recipient pathways, §10 palette, and §20 guardrails).
+>
+> **Generated originally from repository audit, Material 3 / Accessibility / Edge-to-Edge / Performance skills, and Stitch MCP visual system (`projects/7365041321569364558`, Design System `assets/10576805308240105439`).**
+> **Historical Release Artifact:** Signed Release APK packaging (`P15-T01`, `v0.5.0` in `ALL APKs/`).
 
 ---
 
 ## Executive Project Audit & Architectural Extension Summary
 
 ### Baseline & Progress Already Verified
-- **Completed Baseline:** `P01-T01`–`P01-T05`, `P02-T01`–`P02-T03`, `P03-T01`–`P03-T03`, `P03-T05`, `P04-T01`–`P04-T04`, `P04-T06`, `P05-T01`–`P05-T03`, `P05-T05`, and `P08-T01`.
-- **Verified Passing Baselines:** Backend `pytest` (`15/15 passed`) and Android `./gradlew testDebugUnitTest` (`32/32 passed`).
-- **Remaining Gaps Identified in Redesign Audit:**
-  1. **Three Donor Categories (`INDIVIDUAL`, `BUSINESS`, `ORGANIZATION`):** Backend & Android currently collapse businesses and food-donating organizations under `DONOR` without conditional FSSAI enforcement by category or legally accurate Indian FSSAI/IFSA guidance.
-  2. **Apple-Inspired Calm Visual Redesign & Accessibility:** `VolunteerScreens.kt`, `AdminScreens.kt`, `ImpactScreens.kt` (including Profile/Settings/Notifications), and parts of Auth/Donor/Recipient still use card-heavy borders, legacy raw color literals, zero reduced-motion-aware animations, and incomplete TalkBack/heading semantics.
-  3. **Interactive Maps:** No map library is integrated yet (`osmdroid-android` selected over paid/key-gated Google Maps SDK after evaluation — zero API key cost, offline tile cache, privacy radius masking for household donors, pickup pin picker, volunteer route polyline, and `geo:` navigation handoff).
-  4. **Unimplemented Modules:** Hybrid dual-channel backend (`P08-T02`–`P08-T06`, `P10-T01`), Volunteer (`P03-T04`, `P06-T01`–`P06-T03`), Admin (`P07-T01`–`P07-T02`), Donor Allocation Monitor (`P04-T05`), NGO Batch Distribution (`P05-T04`), Live Impact & DB Notifications (`P08-T03`), Room Caching (`P09-T01`–`P09-T02`), Compose Preview visual verification, and Release Keystore + APK (`P15-T01`).
+- **Completed Historical Phases:** `P01-T01` through `P15-T01` (all logged below as completed through `v0.5.0`; `CHANGELOG.md` records `22/22` backend `pytest` passing and `55/55` Android `testDebugUnitTest` passing).
+- **PRD v2.0 Alignment Delta (December 2026):** See [PRD_V2_ALIGNMENT.md](./PRD_V2_ALIGNMENT.md) for the exact gap breakdown:
+  1. **Dual Recipient Pathways (`ORGANIZATION`, `INDIVIDUAL`, `BOTH`) & Private `IndividualRecipientProfile`** (FR-10..FR-13): zero public individual directory; task-scoped address/contact masking.
+  2. **Unified Status Lifecycle, Trusted-Verifier Handoff & Failed-Delivery Escalation** (FR-07, FR-08, FR-19, FR-20).
+  3. **Explainable Rules-Based Matching** (§9, FR-15, §20): hard eligibility gates + **35% pickup feasibility/distance, 30% urgency, 25% quantity/capacity fit, 10% recipient preference** — explicitly **not** AI.
+  4. **PRD v2.0 Visual System & Localization Readiness** (§10, FR-26): `#F7F5EF`, `#244C3A`, `#A7B99E`, `#E7B873`, `#252923`, `#D9DED6`, accessible Dark Mode, **Home / Discover / Activity / Profile** tabs, `values-ml/strings.xml` starter strings, and Thiruvananthapuram / Kerala sample data.
+  5. **Honesty & Accuracy Guardrails** (§14, §20, §21): explicit **Sample / Simulated Data** notices, delivered-only impact metrics with units/method, SDG 2 / SDG 12 / indirect SDG 13 framing (no unvalidated CO₂ claims), and mandatory non-certification food safety disclaimers.
+- **Earlier Redesign Audit Notes (Historical Baseline Snapshot):**
+  1. **Three Donor Categories (`INDIVIDUAL`, `BUSINESS`, `ORGANIZATION`):** Backend & Android originally collapsed businesses and food-donating organizations under `DONOR` (addressed in `P01-T06`, `P03-T06`).
+  2. **Calm Visual Redesign & Accessibility:** Addressed across `P02-T04`, `P04-T07`, `P05-T06`, `P06-T02`, `P07-T02`, and `P14-T01`.
+  3. **Interactive Maps:** `osmdroid-android` selected over key-gated Google Maps SDK (`P02-T04`).
+  4. **Historical Unimplemented Modules:** Completed in Phases `P03`–`P15` below (note: some earlier text in the historical checklist below reflects pre-PRD v2.0 terminology).
 
 ### Architectural Extension: Hybrid Dual-Channel Distribution & Three Donor Categories
 FoodBridge supports **two equally critical distribution channels** and **three operational modes**, cleanly separating **Food Allocation** from **Food Distribution**, across **three donor categories (`INDIVIDUAL`, `BUSINESS`, `ORGANIZATION`)** on the single unified `donations` / `donation_claims` pipeline:

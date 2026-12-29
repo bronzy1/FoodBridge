@@ -1,189 +1,158 @@
-# FoodBridge — Surplus Food Rescue & Redistribution Platform
+# FoodBridge — Surplus Food Rescue Coordination (PRD v2.0)
 
 > [!IMPORTANT]
-> **Safety & Authenticity Mandates:**
-> - **AI Never Certifies Food Safety:** AI vision and NLP services strictly provide draft item extractions and advisory flags. All safety-critical parameters (preparation time, shelf-life, allergens, storage, visual acceptance) require explicit human confirmation at listing, collection, and handover.
-> - **All Prototype Targets are PROPOSED:** System benchmarks and throughput goals are proposed engineering targets, not validated production metrics.
-> - **Synthetic Data Notice:** All seed data, organizations, geographic coordinates, and transaction logs in this project are strictly **SIMULATED DATA** representing Kerala, India (Kochi / Ernakulam district).
+> **Honesty, Safety & Data Mandates (PRD v2.0 §14, §20):**
+> - **No Guaranteed Food Safety:** FoodBridge is a coordination layer only. It does **not** inspect, test, store, or certify food safety or edibility. Mandatory human confirmation checklists apply at listing, collection, and handoff.
+> - **Rules-Based Matching — Not AI:** Matching uses deterministic eligibility gates and explainable weighted scoring (**35% / 30% / 25% / 10%**). The optional photo-assisted draft helper only assists listing form entry and never certifies food safety or replaces human review.
+> - **No Unverified Claims:** Prototype documentation and UI make **no** claims of real-world NGO partnerships, background-checked volunteers, or unvalidated CO₂/emissions savings.
+> - **Sample / Simulated Data:** Seed accounts, listings, organizations, coordinates, and demo metrics are strictly **SIMULATED / SAMPLE DATA** for prototype evaluation.
+
+See [PRD_V2_ALIGNMENT.md](./PRD_V2_ALIGNMENT.md) for the complete PRD v2.0 vision, design tokens, FR-01..FR-26 traceability matrix, and §19 open decisions.
 
 ---
 
-## 1. Project Overview
+## 1. Overview
 
-**FoodBridge** is a coordination layer connecting food donors (restaurants, caterers, banquet halls, canteens) with verified recipient organizations (shelters, orphanages, food banks, community kitchens) to coordinate the rescue and redistribution of surplus safe food before it spoils.
+**FoodBridge** connects food donors (households, restaurants, bakeries, caterers, canteens, and trusts) with **verified recipient organizations** (shelters, food banks, community kitchens) and **eligible individual recipients** through a privacy-first, calm, editorial coordination workflow focused on **Thiruvananthapuram, Kerala**.
 
-### Core Principles
-- **Speed matters:** Perishable food nearing its consume-by deadline receives automated urgency prioritization.
-- **Recipient pickup is primary:** The default delivery model is recipient pickup; donor drop-off is secondary; backup volunteer transport is matched only when routes overlap.
-- **Human verification is mandatory:** Donors confirm safety and freshness checklists before publishing; recipients physically inspect food before acceptance.
-- **AI assists data entry only:** AI vision assists in drafting item names and categories from photos—it never certifies food safety, shelf-life, or edibility.
-- **Fairness & starvation prevention:** Weighted scoring penalizes recently over-served organizations to rotate surplus across smaller shelters.
-- **Strict concurrency safety:** PostgreSQL transactions and row-level locking strictly uphold `claimed_quantity <= total_quantity`.
-- **Traceability & auditability:** Every status change, custody handover, and temperature log is permanently recorded in the audit trail.
+### Dual Recipient Pathways
+Donors choose which pathway(s) may receive each listing:
+- **Organization (`ORGANIZATION`):** Verified shelters, orphanages, food banks, and community kitchens.
+- **Direct Individual (`INDIVIDUAL`):** Eligible individuals or households via a private, mediated pathway. **There is no public individual recipient directory**; exact address and contact details remain hidden except to authorized task participants.
+- **Both (`BOTH`):** Open to either eligible organizations or individual recipients based on hard eligibility checks and rules-based scoring.
 
----
-
-## 2. Tech Stack
-
-### Android Client
-- **Platform:** Native Android (Kotlin)
-- **UI Framework:** Jetpack Compose with Material 3 Design Tokens
-- **Architecture:** MVVM + Clean Architecture with Coroutines & StateFlow
-- **Navigation:** Navigation Compose across 27 distinct screens and 4 role dashboards
-- **Networking:** Retrofit 2 + OkHttp 3 with JWT Authorization interceptor
-- **Local Persistence:** Room Database for caching active rescue listings
-- **Image & Camera:** Coil for Compose + CameraX photo capture integration
-- **Design Tokens:** High-contrast palette (`#245C45`, `#183C2D`, `#6BA47C`, `#E8F0E8`, `#F7F7F2`, `#202821`, `#E8A23A`, `#C84F49`)
-
-### Backend Service
-- **Runtime:** Python 3.14 + FastAPI (Asynchronous REST API)
-- **Database:** PostgreSQL + PostGIS (via async SQLAlchemy 2.0 + asyncpg), with zero-dependency `aiosqlite` support for fast local test execution
-- **Authentication:** JWT Bearer tokens with bcrypt password hashing
-- **Rescue Engine:** Deterministic, explainable two-stage ranking engine (Hard filters + Dynamic weighted scoring)
-- **State Machine:** 14-state lifecycle table preventing invalid transitions
-- **Notifications:** Sandbox SMS & push notification provider with `[SIMULATED]` badges
-- **AI Vision:** Google Gemini 2.5 Flash multimodal vision API with fallback Kerala cuisine mock detector
+### Five Platform Roles
+1. **Donor** (`INDIVIDUAL`, `BUSINESS`, `ORGANIZATION`) — Lists surplus with storage, allergen, pathway, and pickup-window details; business and organization donors provide a 14-digit FSSAI number for onboarding, while household donors do not.
+2. **Recipient Organization** (`RECIPIENT`) — Admin-reviewed NGO, shelter, or community kitchen claiming surplus and recording confirmed `DistributionBatch` handoffs.
+3. **Individual Recipient** (`INDIVIDUAL_RECIPIENT`) — Private, consented recipient profile storing only eligibility status, approximate area, and delivery preferences.
+4. **Volunteer** (`VOLUNTEER`) — Admin-reviewed helper coordinating pickup and handoff for direct individual or volunteer-assisted organization deliveries.
+5. **Admin / Moderator** (`ADMIN`) — Reviews verifications, safety flags, and overrides with logged audit reasons.
 
 ---
 
-## 3. System Architecture & 27 Screens Map
+## 2. Design System (PRD v2.0 §10)
 
-```mermaid
-graph TD
-    Splash["1. Splash & Brand"] --> Onboarding["2. Onboarding"]
-    Onboarding --> Auth["3. Login & Register"]
-    Auth --> RoleSelect["4. Role Selection (Donor / Recipient / Volunteer)"]
-    RoleSelect --> OrgReg["5. Organization Registration"]
-    OrgReg --> VerifyWait["6. Verification Pending"]
+Calm, editorial, human-centered Material 3 palette with harmonious accessible Dark Mode (**≥ 4.5:1** contrast), restrained radii, hairline dividers, 48dp+ touch targets, TalkBack semantics, reduced-motion support, and Malayalam localization readiness:
 
-    subgraph DonorNavGraph["Donor Flow"]
-        DonorNav["Donor Bottom Bar"] --> D_Home["7. Donor Home Dashboard"]
-        D_Home --> D_Create["8. Create Donation (Camera)"]
-        D_Create --> D_AI["9. AI Extraction Screen"]
-        D_AI --> D_Confirm["10. Editable Draft Confirmation"]
-        D_Home --> D_Detail["11. Donation Detail & Claim Progress"]
-        D_Home --> D_Handover["18. Handover Verification Scan"]
-    end
+| Token | Hex | Purpose |
+|---|---|---|
+| **Warm Ivory** | `#F7F5EF` | Canvas and neutral surfaces |
+| **Forest Green** | `#244C3A` | Primary actions, active controls, headers |
+| **Sage** | `#A7B99E` | Supportive panels and secondary surfaces |
+| **Harvest** | `#E7B873` | Deadline highlights (used sparingly) |
+| **Charcoal** | `#252923` | Primary readable text |
+| **Divider** | `#D9DED6` | Hairline borders and list separators |
 
-    subgraph RecipientNavGraph["Recipient Flow"]
-        RecipientNav["Recipient Bottom Bar"] --> R_Home["12. Recipient Home Dashboard"]
-        R_Home --> R_Feed["13. Available Food Feed"]
-        R_Feed --> R_Offer["14. Ranked Offer Details"]
-        R_Offer --> R_Reason["15. Ranking Explanation Modal"]
-        R_Offer --> R_Claim["16. Partial Claim Quantity Selector"]
-        R_Home --> R_Pickup["17. Pickup Coordination Screen"]
-        R_Pickup --> R_Inspect["18. Handover Inspection & Acceptance/Rejection"]
-    end
-
-    subgraph VolNavGraph["Volunteer Flow"]
-        VolNav["Volunteer Bottom Bar"] --> V_Tasks["19. Volunteer Task Feed"]
-        V_Tasks --> V_Detail["20. Task Route & Accept/Decline"]
-    end
-
-    subgraph GlobalCommon["Common & Admin"]
-        AdminNav["Admin Bottom Bar"] --> A_Dash["24. Admin Dashboard"]
-        A_Dash --> A_Queue["25. Org Verification Queue"]
-        A_Queue --> A_Flag["26. Safety Flag Review"]
-        A_Dash --> A_Audit["27. Audit & Override Log"]
-        R_Home --> Impact["21. Impact Dashboard (Rescued kg, Est. Meals)"]
-        D_Home --> Notifs["22. Notifications Hub"]
-        R_Home --> Profile["23. Profile & Settings"]
-    end
-```
+Primary navigation tabs align to **Home**, **Discover**, **Activity**, and **Profile** (Admin keeps dedicated governance tabs).
 
 ---
 
-## 4. Getting Started
+## 3. Explainable Rules-Based Matching (PRD v2.0 §9)
+
+Matching is strictly **deterministic and rules-based (NOT AI)**:
+
+1. **Hard Eligibility Gates:** Excludes unavailable, expired, cancelled, flagged, or zero-remaining listings; enforces donor recipient pathway (`ORGANIZATION` / `INDIVIDUAL` / `BOTH`), recipient verification/eligibility, dietary compatibility, remaining quantity, and pickup-window feasibility.
+2. **Weighted Scoring:**
+   - **Pickup feasibility / distance — 35%**
+   - **Urgency (time to consume-by deadline) — 30%**
+   - **Quantity / capacity fit — 25%**
+   - **Recipient preference — 10%**
+
+Every match exposes its per-factor breakdown and plain-language explanation so donors, recipients, and volunteers can see *why* a listing was prioritized.
+
+---
+
+## 4. Impact & SDG Framing (PRD v2.0 §20, §21)
+
+- Impact metrics count **delivered / confirmed** records only (unconfirmed claims, drafts, expired, and cancelled listings are excluded).
+- Units and estimation method (`KG_PER_MEAL`) are disclosed explicitly.
+- Demo/seed metrics carry a visible **Sample / Simulated Data** indicator.
+- Environmental and social alignment is framed honestly around **SDG 2 (Zero Hunger)**, **SDG 12 (Responsible Consumption & Production)**, and **SDG 13 (Climate Action — indirect relevance only)**, with **no unvalidated CO₂ or emissions savings claims**.
+
+---
+
+## 5. Tech Stack
+
+### Android Client (`/android`)
+- **Platform:** Native Android (Kotlin, `minSdk = 24`, `compileSdk / targetSdk = 34`, current baseline `v0.5.0`)
+- **UI:** Jetpack Compose + Material 3 (PRD v2.0 tokens, Light/Dark, reduced motion)
+- **Architecture:** MVVM + Coroutines / `StateFlow` + `AppContainer` DI
+- **Networking & Storage:** Retrofit 2 / OkHttp 3 (JWT auth) + Room v2 offline read cache
+- **Media & Maps:** CameraX + Coil + `osmdroid` (optional map view with privacy radius circles & external `geo:` navigation)
+
+### Backend Service (`/backend`)
+- **Runtime:** Python + FastAPI (async REST API)
+- **Database:** PostgreSQL / Supabase (`asyncpg`) with local SQLite (`aiosqlite`) support for development and tests
+- **Auth:** JWT Bearer tokens + bcrypt password hashing
+- **Core Services:** Deterministic `RescuePriorityEngine`, state machine & atomic mutex/row-lock claim guards, `AuditLog` + `DonationTraceability`, DB-persisted sandbox notifications, photo upload (`/uploads`)
+- **Optional Draft Helper:** Gemini Vision API (`GEMINI_MODEL`) with local fallback to assist listing form entry only — human confirmation is always required
+
+---
+
+## 6. Local Context & Sample Data
+
+PRD v2.0 centers its prototype context on **Thiruvananthapuram, Kerala** (e.g., **Palayam**, **Pattom**, **Kowdiar**, **Kazhakkoottam**) with everyday sample names such as **Anjali Menon**, **Biju Thomas**, **Fr. Mathews George**, **Vineeth Krishnan**, **Nithya Rajendran**, **Azad Hotel & Bakery Palayam**, and **Karunalayam Trust Pattom**.
+
+> [!NOTE]
+> **Simulated Data & Alignment Status:** All people, organizations, coordinates, and transaction logs are **fictional sample data** for software evaluation—not real partnerships. On the current `main` baseline (`c3f8d98`), `backend/seed/seed_kerala_demo.py` still holds earlier Kochi sample records while the Thiruvananthapuram seed and PRD v2.0 lifecycle/pathway updates land from the active alignment branches.
+
+---
+
+## 7. Getting Started
 
 ### Prerequisites
-- Python 3.10+ (Python 3.14 recommended)
-- Java 17+ or OpenJDK 21+ for Android tooling
-- Android SDK 34 / Android Studio Iguana+ (or `android-cli`)
+- Python 3.10+
+- JDK 17+ / Android Studio + Android SDK 34
 
 ### Backend Setup
-1. Create and activate a Python virtual environment:
-   ```bash
-   python3 -m venv backend/venv
-   source backend/venv/bin/activate
-   ```
-2. Install dependencies:
-   ```bash
-   pip install -r backend/requirements.txt
-   ```
-3. Run automated tests (13 tests verifying concurrency, state machine, rescue engine, and full API lifecycle):
-   ```bash
-   pytest backend/tests -v
-   ```
-4. Seed the Kerala demo scenario:
-   ```bash
-   python backend/seed/seed_kerala_demo.py
-   ```
-5. Start the FastAPI development server:
-   ```bash
-   uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
-   ```
-   Interactive Swagger documentation is available at `http://127.0.0.1:8000/docs`.
-
-### Android Setup
-1. Open the `/android` folder in **Android Studio** or build via command line:
-   ```bash
-   cd android
-   ./gradlew test
-   ./gradlew assembleDebug
-   ```
-2. Launch on an Android Emulator or connected physical device.
-3. The app connects to `http://10.0.2.2:8000/` by default in emulator mode (configurable in Profile & Settings).
-
----
-
-## 5. The Kerala 100-Portion Demo Scenario
-
-To demonstrate deterministic partial claims and over-allocation prevention:
 ```bash
+python3 -m venv backend/venv
+source backend/venv/bin/activate
+pip install -r backend/requirements.txt
+
+# Run automated backend tests (v0.5.0 baseline: 22/22 passing)
+pytest backend/tests -v
+
+# Seed simulated demo data
 python backend/seed/seed_kerala_demo.py
+
+# Start FastAPI server (Swagger UI at http://127.0.0.1:8000/docs)
+uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-### Scenario Steps:
-1. **Donor (Grand Malabar Spice Restaurant, Marine Drive, Kochi)** lists **100 portions** of wedding banquet Vegetable Biryani.
-2. **Rescue Priority Engine** evaluates verified Kerala recipients and ranks:
-   - Rank #1: **Snehabhavan Children's Shelter** (Kaloor, 2.3 km) — Score: `0.8686`
-   - Rank #2: **Ashraya Senior Care Home** (Ravipuram, 2.4 km) — Score: `0.8643`
-   - Rank #3: **Hope Haven Transit Shelter** (Thevara, 5.9 km) — Score: `0.8404`
-   - Rank #4: **Karunya Community Food Bank** (Edappally, 5.6 km) — Score: `0.7844`
-3. **Sequential Partial Claims:**
-   - **Recipient A (Snehabhavan):** Claims **40 portions** $\rightarrow$ Remaining: **60 portions**.
-   - **Recipient B (Ashraya):** Claims **35 portions** $\rightarrow$ Remaining: **25 portions**.
-   - **Recipient C (Karunya):** Claims **25 portions** $\rightarrow$ Remaining: **0 portions** (State transitions to `CLAIMED`).
-4. **4th Claim Refusal:**
-   - **Recipient D (Hope Haven):** Attempts to claim **15 portions**.
-   - Backend refuses with `HTTP 409 Conflict: Requested 15.0 exceeds remaining 0.0`.
-   - Invariant `claimed_quantity (100.0) <= total_quantity (100.0)` is strictly upheld.
+Cloud deployment template: [Dockerfile](./Dockerfile) and [render.yaml](./render.yaml) (free-tier Docker service with `/health` check; see `PRD_V2_ALIGNMENT.md` §7 for free-tier constraints).
+
+### Android Setup
+```bash
+cd android
+./gradlew testDebugUnitTest   # v0.5.0 baseline: 55/55 passing
+./gradlew assembleDebug
+```
+Open `/android` in Android Studio or install the debug build on an emulator/device. Emulator default API base URL is `http://10.0.2.2:8000/` (configurable in **Profile & Settings**).
 
 ---
 
-## 6. Pre-Seeded Demo Accounts
+## 8. Key Documentation
 
-| Role | Name | Phone Number | Password | Notes |
-|---|---|---|---|---|
-| **Admin** | Deepa Nambiar (Safety Officer) | `+919847000000` | `admin123` | FSSAI / Food Safety Inspector |
-| **Donor** | Chef Ramesh Pillai (Grand Malabar Spice) | `+919847011111` | `donor123` | Marine Drive, Kochi |
-| **Recipient A** | Sister Mary Grace (Snehabhavan Shelter) | `+919847022222` | `shelter123` | Kaloor, Kochi |
-| **Recipient B** | Dr. K. G. Menon (Ashraya Senior Care) | `+919847033333` | `ashraya123` | Ravipuram, Kochi |
-| **Recipient C** | Abdul Rasheed (Karunya Food Bank) | `+919847044444` | `karunya123` | Edappally, Kochi |
-| **Recipient D** | Mathew Varghese (Hope Haven Shelter) | `+919847055555` | `haven123` | Thevara, Kochi |
+- [PRD_V2_ALIGNMENT.md](./PRD_V2_ALIGNMENT.md) — PRD v2.0 vision, 5 roles, dual pathways, §10 tokens, §9 matching weights, FR-01..FR-26 traceability matrix (**Implemented** vs **Planned/Assumed**), §14/§20 guardrails, and §19 Open Decisions.
+- [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md) — Historical task-by-task implementation roadmap (`P01`–`P15`) and execution audit trail.
+- [CHANGELOG.md](./CHANGELOG.md) — Release history (`v0.2.0`–`v0.5.0`).
 
 ---
 
-## 7. Known Limitations & Future Work
+## 9. Known Limitations & Honest Scope Notes
 
-- **Temperature Sensor Interop:** Physical temperature readings at handover are currently entered manually by the inspecting recipient. Future work includes BLE thermocouple integration.
-- **Offline Sync Queuing:** Claim transactions require live network connectivity to enforce atomic row locks. Offline mode supports read-only cached listings.
-- **Routing API:** Transit time estimates currently use Kerala urban transit models (25 km/h + 15 min handling buffer). Direct Google Maps Distance Matrix integration can be enabled via API key.
+- **Temperature Checks:** Handover temperature values are entered manually; BLE sensor integration is not implemented.
+- **Notifications:** Alerts are persisted in-app with `[SIMULATED]` sandbox badges; live SMS/push (FCM) integration is pending §19 decisions.
+- **Offline Mode:** Active claims/allocations require live server connectivity to uphold atomic over-allocation guards. Offline mode serves Room-cached read-only listings or an explicitly labeled Demo Sandbox.
+- **Routing ETA:** Distance and transit times use Haversine distance with an urban transit heuristic rather than a live traffic API.
+- **Localization:** English is complete; Malayalam (`values-ml/strings.xml`) starter strings are planned/in progress ahead of full native-speaker review.
+- **Verification:** Prototype Admin review does not perform external government or background checks.
 
 ---
 
-## 8. Disclaimers
+## 10. Disclaimers
 
-> [!CAUTION]
-> **Safety Disclaimer:** AI does not inspect, test, or guarantee food edibility. Human verification checklists are mandatory for all listing, collection, and handover steps.
-> **Prototype Data Notice:** All metrics, organization names, and geographic points are synthetic **SIMULATED DATA** for software prototype evaluation.
+- **Food Safety:** FoodBridge does not inspect, test, or guarantee food safety or edibility. Human checklists and local judgment are required at every step.
+- **Statutory Compliance:** Platform onboarding distinctions (such as omitting FSSAI fields for household donors) are **not** legal advice and do not assert statutory exemptions under Indian food safety laws (FSSAI / IFSA).
+- **Prototype Status:** All metrics, identities, locations, and demo scenarios are **SIMULATED DATA** for engineering evaluation.
