@@ -48,6 +48,44 @@ class _LoopSafeClaimMutex:
         self._get_lock().release()
 
 
+ALLOWED_VERIFIER_ROLES = {"RECIPIENT", "TRUSTED_VERIFIER", "INDIVIDUAL_RECIPIENT", "VOLUNTEER_WITNESS"}
+
+
+def _ensure_utc(dt: datetime) -> datetime:
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def _claim_to_response(claim: DonationClaim, donation_title: Optional[str] = None, recipient_org_name: Optional[str] = None) -> ClaimResponse:
+    return ClaimResponse(
+        id=claim.id,
+        donation_id=claim.donation_id,
+        donation_title=donation_title or (claim.donation.title if claim.donation else None),
+        recipient_org_id=claim.recipient_org_id,
+        recipient_org_name=recipient_org_name or (claim.recipient_org.name if claim.recipient_org else None),
+        individual_recipient_user_id=claim.individual_recipient_user_id,
+        channel_type=claim.channel_type,
+        recipient_pathway=getattr(claim, "recipient_pathway", None) or "ORGANIZATION",
+        volunteer_user_id=claim.volunteer_user_id,
+        claimed_quantity=claim.claimed_quantity,
+        claimed_portions=claim.claimed_portions,
+        collected_quantity=claim.collected_quantity,
+        delivered_quantity=claim.delivered_quantity,
+        confirmed_quantity=claim.confirmed_quantity,
+        claim_status=claim.claim_status,
+        prd_status=DonationStateMachine.to_prd_status(claim.claim_status),
+        transport_mode=claim.transport_mode,
+        estimated_pickup_time=claim.estimated_pickup_time,
+        pickup_verified_at=claim.pickup_verified_at,
+        handover_verified_at=claim.handover_verified_at,
+        handover_accepted=claim.handover_accepted,
+        verifier_role=claim.verifier_role,
+        verified_by_name=claim.verified_by_name,
+        rejection_reason=claim.rejection_reason,
+        is_simulated=bool(getattr(claim, "is_simulated", False)),
+        created_at=claim.created_at,
+    )
+
+
 # Process/loop-level allocation lock (works synchronously alongside Postgres FOR UPDATE)
 _claim_mutex = _LoopSafeClaimMutex()
 
@@ -91,11 +129,32 @@ async def claim_donation_quantity(
         if not donation:
             raise HTTPException(status_code=404, detail="Donation not found.")
 
-        # Check state validity for claims
-        if donation.state not in ["AVAILABLE", "MATCHED", "PARTIALLY_CLAIMED"]:
+        # Check state validity for claims (FR-08)
+        if not DonationStateMachine.is_requestable(donation.state):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Donation is in state '{donation.state}' and is not available for claiming.",
+            )
+
+        # FR-08: block expired listings even if state sweeper hasn't updated the row yet
+        if datetime.now(timezone.utc) >= _ensure_utc(donation.consume_by_timestamp):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Donation has expired past its consume-by deadline and cannot be claimed.",
+            )
+
+        # FR-08: block flagged listings
+        if (donation.safety_flag_count or 0) > 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Donation has unresolved safety flags and is blocked from claims pending review.",
+            )
+
+        # FR-10: enforce donor pathway restriction
+        if (getattr(donation, "allowed_pathways", None) or "BOTH").upper() == "INDIVIDUAL":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Donor restricted this listing to direct individual recipients only.",
             )
 
         # 3. Invariant check: requested quantity must not exceed available quantity
@@ -132,6 +191,7 @@ async def claim_donation_quantity(
             recipient_org_id=recipient_org.id,
             claimed_by_user_id=current_user.id,
             channel_type="NGO_DISTRIBUTION",
+            recipient_pathway="ORGANIZATION",
             claimed_quantity=req.claimed_quantity,
             claimed_portions=req.claimed_portions,
             collected_quantity=0.0,
@@ -140,6 +200,7 @@ async def claim_donation_quantity(
             claim_status="CLAIMED",
             transport_mode=req.transport_mode,
             estimated_pickup_time=req.estimated_pickup_time,
+            is_simulated=bool(getattr(donation, "is_simulated", False)),
         )
         db.add(claim)
         await db.flush()
@@ -191,35 +252,23 @@ async def claim_donation_quantity(
         metadata={"claim_id": claim.id, "remaining": donation.available_quantity},
     )
 
-    return ClaimResponse(
-        id=claim.id,
-        donation_id=donation.id,
-        donation_title=donation.title,
-        recipient_org_id=recipient_org.id,
-        recipient_org_name=recipient_org.name,
-        channel_type=claim.channel_type,
-        volunteer_user_id=claim.volunteer_user_id,
-        claimed_quantity=claim.claimed_quantity,
-        claimed_portions=claim.claimed_portions,
-        collected_quantity=claim.collected_quantity,
-        delivered_quantity=claim.delivered_quantity,
-        confirmed_quantity=claim.confirmed_quantity,
-        claim_status=claim.claim_status,
-        transport_mode=claim.transport_mode,
-        estimated_pickup_time=claim.estimated_pickup_time,
-        pickup_verified_at=claim.pickup_verified_at,
-        handover_verified_at=claim.handover_verified_at,
-        handover_accepted=claim.handover_accepted,
-        rejection_reason=claim.rejection_reason,
-        created_at=claim.created_at,
-    )
+    return _claim_to_response(claim, donation_title=donation.title, recipient_org_name=recipient_org.name)
 
 
 @router.get("/my", response_model=List[ClaimResponse])
 async def list_my_claims(
-    current_user: User = Depends(require_roles(["RECIPIENT", "ADMIN"])),
+    current_user: User = Depends(require_roles(["RECIPIENT", "INDIVIDUAL_RECIPIENT", "ADMIN"])),
     db: AsyncSession = Depends(get_db),
 ):
+    if current_user.role == "INDIVIDUAL_RECIPIENT":
+        stmt = (
+            select(DonationClaim)
+            .where(DonationClaim.individual_recipient_user_id == current_user.id)
+            .order_by(DonationClaim.created_at.desc())
+        )
+        claims = (await db.execute(stmt)).scalars().all()
+        return [_claim_to_response(c) for c in claims]
+
     org_stmt = select(Organization).where(Organization.owner_user_id == current_user.id)
     org_res = await db.execute(org_stmt)
     org = org_res.scalar_one_or_none()
@@ -233,43 +282,19 @@ async def list_my_claims(
     res = await db.execute(stmt)
     claims = res.scalars().all()
 
-    return [
-        ClaimResponse(
-            id=c.id,
-            donation_id=c.donation_id,
-            donation_title=c.donation.title if c.donation else None,
-            recipient_org_id=c.recipient_org_id,
-            recipient_org_name=c.recipient_org.name if c.recipient_org else None,
-            channel_type=c.channel_type,
-            volunteer_user_id=c.volunteer_user_id,
-            claimed_quantity=c.claimed_quantity,
-            claimed_portions=c.claimed_portions,
-            collected_quantity=c.collected_quantity,
-            delivered_quantity=c.delivered_quantity,
-            confirmed_quantity=c.confirmed_quantity,
-            claim_status=c.claim_status,
-            transport_mode=c.transport_mode,
-            estimated_pickup_time=c.estimated_pickup_time,
-            pickup_verified_at=c.pickup_verified_at,
-            handover_verified_at=c.handover_verified_at,
-            handover_accepted=c.handover_accepted,
-            rejection_reason=c.rejection_reason,
-            created_at=c.created_at,
-        )
-        for c in claims
-    ]
+    return [_claim_to_response(c) for c in claims]
 
 
 @router.post("/{claim_id}/verify-handover", response_model=ClaimResponse)
 async def verify_claim_handover(
     claim_id: str,
     req: HandoverVerificationRequest,
-    current_user: User = Depends(require_roles(["RECIPIENT", "DONOR", "INDIVIDUAL", "ADMIN"])),
+    current_user: User = Depends(require_roles(["RECIPIENT", "INDIVIDUAL_RECIPIENT", "VOLUNTEER", "DONOR", "INDIVIDUAL", "ADMIN"])),
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Human verification at physical handover. Recipient can accept or reject.
-    Rejection requires a documented reason.
+    FR-19: Human verification at physical handover. Supports confirmation by either
+    the recipient or a trusted verifier. Rejection requires a documented reason.
     """
     stmt = select(DonationClaim).where(DonationClaim.id == claim_id)
     res = await db.execute(stmt)
@@ -280,8 +305,18 @@ async def verify_claim_handover(
     if not req.accepted and not req.rejection_reason:
         raise HTTPException(status_code=400, detail="A detailed reason is mandatory when rejecting food at handover.")
 
+    verifier_role = (req.verifier_role or "RECIPIENT").strip().upper()
+    if verifier_role not in ALLOWED_VERIFIER_ROLES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid verifier_role '{req.verifier_role}'. Allowed: {sorted(ALLOWED_VERIFIER_ROLES)}.",
+        )
+
+    prev_status = claim.claim_status
     claim.handover_verified_at = datetime.now(timezone.utc)
     claim.handover_accepted = req.accepted
+    claim.verifier_role = verifier_role
+    claim.verified_by_name = req.recipient_signature_name.strip()
 
     if req.accepted:
         claim.claim_status = "DELIVERED"
@@ -291,6 +326,28 @@ async def verify_claim_handover(
     else:
         claim.claim_status = "REJECTED"
         claim.rejection_reason = req.rejection_reason
+
+    await AuditLogger.log_status_event(
+        db=db,
+        entity_type="CLAIM",
+        entity_id=claim.id,
+        from_status=prev_status,
+        to_status=claim.claim_status,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        reason=(
+            f"Handover accepted by {verifier_role} ({claim.verified_by_name})."
+            if req.accepted
+            else req.rejection_reason
+        ),
+        metadata_json={
+            "verifier_role": verifier_role,
+            "verified_by_name": claim.verified_by_name,
+            "temperature_celsius": req.temperature_reading_celsius,
+            "sanitary_condition_verified": req.sanitary_condition_verified,
+        },
+        is_simulated=bool(getattr(claim, "is_simulated", False)),
+    )
 
     # Append to traceability
     trace_stmt = select(DonationTraceability).where(DonationTraceability.donation_id == claim.donation_id)
@@ -303,6 +360,7 @@ async def verify_claim_handover(
             "event": "HANDOVER_INSPECTION",
             "claim_id": claim.id,
             "accepted": req.accepted,
+            "verifier_role": verifier_role,
             "rejection_reason": req.rejection_reason,
             "temperature_celsius": req.temperature_reading_celsius,
             "inspector_name": req.recipient_signature_name,
@@ -312,25 +370,4 @@ async def verify_claim_handover(
     await db.commit()
     await db.refresh(claim)
 
-    return ClaimResponse(
-        id=claim.id,
-        donation_id=claim.donation_id,
-        donation_title=claim.donation.title if claim.donation else None,
-        recipient_org_id=claim.recipient_org_id,
-        recipient_org_name=claim.recipient_org.name if claim.recipient_org else None,
-        channel_type=claim.channel_type,
-        volunteer_user_id=claim.volunteer_user_id,
-        claimed_quantity=claim.claimed_quantity,
-        claimed_portions=claim.claimed_portions,
-        collected_quantity=claim.collected_quantity,
-        delivered_quantity=claim.delivered_quantity,
-        confirmed_quantity=claim.confirmed_quantity,
-        claim_status=claim.claim_status,
-        transport_mode=claim.transport_mode,
-        estimated_pickup_time=claim.estimated_pickup_time,
-        pickup_verified_at=claim.pickup_verified_at,
-        handover_verified_at=claim.handover_verified_at,
-        handover_accepted=claim.handover_accepted,
-        rejection_reason=claim.rejection_reason,
-        created_at=claim.created_at,
-    )
+    return _claim_to_response(claim)

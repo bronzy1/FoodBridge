@@ -11,7 +11,7 @@ class UserRegisterRequest(BaseModel):
     email: Optional[EmailStr] = Field(None, json_schema_extra={"example": "user@foodbridge.in"})
     password: str = Field(..., min_length=6)
     full_name: str = Field(..., json_schema_extra={"example": "Arun Kumar"})
-    role: str = Field("DONOR", json_schema_extra={"example": "DONOR"})  # DONOR, INDIVIDUAL, BUSINESS, ORGANIZATION, RECIPIENT, VOLUNTEER, ADMIN
+    role: str = Field("DONOR", json_schema_extra={"example": "DONOR"})  # DONOR, INDIVIDUAL, INDIVIDUAL_RECIPIENT, BUSINESS, ORGANIZATION, RECIPIENT, VOLUNTEER, ADMIN
     donor_category: Optional[str] = Field(None, json_schema_extra={"example": "BUSINESS"})  # INDIVIDUAL, BUSINESS, ORGANIZATION
 
 
@@ -47,19 +47,19 @@ class UserProfileResponse(BaseModel):
 # ORGANIZATION SCHEMAS
 # ==========================================
 class OrganizationCreateRequest(BaseModel):
-    name: str = Field(..., json_schema_extra={"example": "Malabar Spice Kitchen"})
+    name: str = Field(..., json_schema_extra={"example": "Azad Hotel & Bakery"})
     org_type: str = Field(..., json_schema_extra={"example": "RESTAURANT"})
     role_type: str = Field(..., json_schema_extra={"example": "DONOR"})  # DONOR, BUSINESS, ORGANIZATION, RECIPIENT
     donor_category: Optional[str] = Field(None, json_schema_extra={"example": "BUSINESS"})  # BUSINESS, ORGANIZATION (required FSSAI for donors)
     fssai_license_number: Optional[str] = Field(None, json_schema_extra={"example": "11322007000123"})
     darpan_registration_id: Optional[str] = None
-    address_line1: str = Field(..., json_schema_extra={"example": "MG Road, Marine Drive"})
+    address_line1: str = Field(..., json_schema_extra={"example": "Palayam Junction"})
     address_line2: Optional[str] = None
-    city: str = Field("Kochi", json_schema_extra={"example": "Kochi"})
+    city: str = Field("Thiruvananthapuram", json_schema_extra={"example": "Thiruvananthapuram"})
     state: str = Field("Kerala", json_schema_extra={"example": "Kerala"})
-    pincode: str = Field("682011", json_schema_extra={"example": "682011"})
-    latitude: float = Field(..., json_schema_extra={"example": 9.9816})
-    longitude: float = Field(..., json_schema_extra={"example": 76.2798})
+    pincode: str = Field("695034", json_schema_extra={"example": "695034"})
+    latitude: float = Field(..., json_schema_extra={"example": 8.5060})
+    longitude: float = Field(..., json_schema_extra={"example": 76.9569})
     contact_phone: str = Field(..., json_schema_extra={"example": "+919847099999"})
     contact_email: Optional[str] = None
     operating_hours_start: str = Field("08:00", json_schema_extra={"example": "08:00"})
@@ -128,7 +128,7 @@ class AIDraftItemExtraction(BaseModel):
     suggested_unit: str
     suggested_portions: int
     advisory_notes: str
-    disclaimer: str = "AI provides draft extraction only. Human donor verification required."
+    disclaimer: str = "Listing Draft Helper only. Human donor verification is mandatory; does not certify food safety."
     extraction_source: str = "LOCAL_FOOD_DETECTOR"
 
 
@@ -149,10 +149,11 @@ class DonationCreateDraftRequest(BaseModel):
     pickup_end_timestamp: datetime
     storage_condition_declared: str = Field("HEATED_WARMER", json_schema_extra={"example": "HEATED_WARMER"})
     allergens_declared: List[str] = Field(default_factory=list, json_schema_extra={"example": ["DAIRY", "NUTS"]})
-    pickup_address: str = Field(..., json_schema_extra={"example": "Malabar Spice Kitchen, MG Road, Marine Drive, Kochi"})
-    latitude: float = Field(..., json_schema_extra={"example": 9.9816})
-    longitude: float = Field(..., json_schema_extra={"example": 76.2798})
+    pickup_address: str = Field(..., json_schema_extra={"example": "Azad Hotel & Bakery, Palayam, Thiruvananthapuram"})
+    latitude: float = Field(..., json_schema_extra={"example": 8.5060})
+    longitude: float = Field(..., json_schema_extra={"example": 76.9569})
     donor_dropoff_possible: bool = False
+    allowed_pathways: str = Field("BOTH", json_schema_extra={"example": "BOTH"})  # ORGANIZATION, INDIVIDUAL, BOTH
     additional_notes: Optional[str] = None
     photo_urls: Optional[List[str]] = []
 
@@ -213,7 +214,10 @@ class DonationResponse(BaseModel):
     latitude: float
     longitude: float
     donor_dropoff_possible: bool
+    allowed_pathways: str = "BOTH"
+    is_simulated: bool = False
     state: str
+    prd_status: str = "DRAFT"
     rescue_round: int
     safety_flag_count: int
     human_listing_confirmed: bool
@@ -238,7 +242,9 @@ class ClaimResponse(BaseModel):
     donation_title: Optional[str] = None
     recipient_org_id: Optional[str] = None
     recipient_org_name: Optional[str] = None
+    individual_recipient_user_id: Optional[str] = None
     channel_type: str = "NGO_DISTRIBUTION"
+    recipient_pathway: str = "ORGANIZATION"
     volunteer_user_id: Optional[str] = None
     claimed_quantity: float
     claimed_portions: int
@@ -246,12 +252,16 @@ class ClaimResponse(BaseModel):
     delivered_quantity: float = 0.0
     confirmed_quantity: float = 0.0
     claim_status: str
+    prd_status: str = "REQUESTED"
     transport_mode: str
     estimated_pickup_time: Optional[datetime]
     pickup_verified_at: Optional[datetime]
     handover_verified_at: Optional[datetime]
     handover_accepted: Optional[bool]
+    verifier_role: Optional[str] = None
+    verified_by_name: Optional[str] = None
     rejection_reason: Optional[str]
+    is_simulated: bool = False
     created_at: datetime
 
 
@@ -260,7 +270,11 @@ class HandoverVerificationRequest(BaseModel):
     rejection_reason: Optional[str] = None
     temperature_reading_celsius: Optional[float] = None
     sanitary_condition_verified: bool = True
-    recipient_signature_name: str = Field(..., json_schema_extra={"example": "Sister Mary"})
+    recipient_signature_name: str = Field(..., json_schema_extra={"example": "Fr. Mathews George"})
+    verifier_role: str = Field(
+        "RECIPIENT",
+        json_schema_extra={"example": "TRUSTED_VERIFIER"},
+    )  # RECIPIENT, TRUSTED_VERIFIER, INDIVIDUAL_RECIPIENT, VOLUNTEER_WITNESS
 
 
 # ==========================================
@@ -275,6 +289,9 @@ class RankedOfferResponse(BaseModel):
     explanation_text: str
     factor_breakdown: Dict[str, float]
     effective_weights: Dict[str, float]
+    method_label: str = "Rules-based matching"
+    is_ai: bool = False
+    reasons: List[str] = []
 
 
 class AdminRankingOverrideRequest(BaseModel):
@@ -287,7 +304,26 @@ class AdminRankingOverrideRequest(BaseModel):
 # IMPACT SCHEMAS
 # ==========================================
 class ImpactMetricsResponse(BaseModel):
-    status_label: str = "SIMULATED DATA"
+    status_label: str = "SAMPLE / SIMULATED DATA"
+    is_simulated: bool = True
+    delivered_records_only: bool = True
+    units: str = "portions (est. 0.40 kg/portion)"
+    estimation_method: str = (
+        "Counts DELIVERED records with confirmed handover or confirmed distribution batch only. "
+        "Kilograms are estimated at 0.40 kg per meal portion."
+    )
+    sdg_alignment: Dict[str, str] = Field(
+        default_factory=lambda: {
+            "SDG_2": "Zero Hunger — direct surplus food redistribution to organizations and eligible individuals.",
+            "SDG_12": "Responsible Consumption & Production — reducing edible surplus food loss.",
+            "SDG_13": "Climate Action — indirect relevance only; no unvalidated CO2/emissions savings claimed.",
+        }
+    )
+    co2_claims_included: bool = False
+    disclaimer: str = (
+        "Prototype metrics only. Sample/simulated records are explicitly flagged. "
+        "FoodBridge does not certify food safety, real-world NGO partnerships, or background-checked volunteers."
+    )
     total_kg_rescued: float
     estimated_meals_rescued: int
     configured_kg_per_meal: float
@@ -306,6 +342,7 @@ class ImpactMetricsResponse(BaseModel):
     confirmed_meals_rescued: int = 0
     direct_volunteer_confirmed_kg: float = 0.0
     ngo_confirmed_kg: float = 0.0
+    individual_confirmed_kg: float = 0.0
 
 
 # ==========================================
@@ -315,8 +352,8 @@ class VolunteerProfileCreateRequest(BaseModel):
     vehicle_type: str = "TWO_WHEELER"
     max_carrying_capacity_kg: float = Field(25.0, gt=0)
     service_radius_km: float = Field(12.0, gt=0)
-    current_lat: Optional[float] = 9.9816
-    current_lon: Optional[float] = 76.2798
+    current_lat: Optional[float] = 8.5241
+    current_lon: Optional[float] = 76.9366
     id_document_type: str = "DRIVING_LICENSE"
     id_document_url: str = Field(..., min_length=3)
     is_available: bool = True
@@ -398,8 +435,8 @@ class RecipientGroupCreateRequest(BaseModel):
     community_type: str = "COMMUNITY_KITCHEN"
     approximate_headcount: int = Field(25, gt=0)
     dietary_notes: Optional[str] = None
-    latitude: float = 9.9816
-    longitude: float = 76.2798
+    latitude: float = 8.5060
+    longitude: float = 76.9569
 
 
 class RecipientGroupResponse(BaseModel):
@@ -486,6 +523,119 @@ class VolunteerRankedOfferResponse(BaseModel):
     explanation_text: str
     factor_breakdown: Dict[str, float]
     effective_weights: Dict[str, float]
+    method_label: str = "Rules-based matching"
+    is_ai: bool = False
+    reasons: List[str] = []
+
+
+# ==========================================
+# PRD v2.0 INDIVIDUAL RECIPIENT, ESCALATION & AUDIT SCHEMAS
+# ==========================================
+class IndividualRecipientProfileRequest(BaseModel):
+    approximate_area: str = Field(..., min_length=3, json_schema_extra={"example": "Kazhakkoottam, Thiruvananthapuram"})
+    exact_address_private: Optional[str] = None
+    contact_phone_private: Optional[str] = None
+    preferred_latitude: Optional[float] = 8.5686
+    preferred_longitude: Optional[float] = 76.8731
+    service_radius_km: float = Field(10.0, gt=0)
+    delivery_preferences: Dict[str, Any] = Field(
+        default_factory=lambda: {
+            "veg_only": False,
+            "pickup_or_delivery": "EITHER",
+            "preferred_window": "17:00-20:00",
+            "forbidden_allergens": [],
+            "max_portions": 6,
+        }
+    )
+    consent_accepted: bool = Field(..., description="Mandatory consent acknowledging privacy rules and no public directory.")
+
+
+class IndividualRecipientProfileResponse(BaseModel):
+    id: str
+    user_id: str
+    eligibility_status: str
+    approximate_area: str
+    exact_address_private: Optional[str] = None
+    contact_phone_private: Optional[str] = None
+    is_contact_masked: bool = False
+    service_radius_km: float
+    delivery_preferences: Dict[str, Any] = {}
+    consent_accepted: bool
+    consent_accepted_at: Optional[datetime] = None
+    privacy_notice: str = (
+        "Private recipient profile (FR-13): never listed in any public directory. "
+        "Exact address and phone are hidden except to authorized task participants and admins."
+    )
+    verification_notes: Optional[str] = None
+    is_simulated: bool = False
+    created_at: datetime
+
+
+class IndividualRecipientReviewRequest(BaseModel):
+    approved: bool
+    reason: str = Field(..., min_length=3, description="Mandatory logged reason for admin decision (FR-24).")
+
+
+class IndividualRecipientClaimRequest(BaseModel):
+    claimed_quantity: float = Field(..., gt=0)
+    claimed_portions: int = Field(..., gt=0)
+    transport_mode: str = Field("RECIPIENT_PICKUP")
+    notes: Optional[str] = None
+
+
+class IndividualRankedOfferResponse(BaseModel):
+    donation: DonationResponse
+    score: float
+    distance_km: float
+    estimated_transit_minutes: int
+    explanation_text: str
+    factor_breakdown: Dict[str, float]
+    effective_weights: Dict[str, float]
+    method_label: str = "Rules-based matching"
+    is_ai: bool = False
+    reasons: List[str] = []
+
+
+class TaskFailureReportRequest(BaseModel):
+    reason: str = Field(..., min_length=3, description="Mandatory reason describing failed delivery or handoff.")
+    reassign_to_pool: bool = True
+    escalate_to_admin: bool = True
+
+
+class AdminTaskReassignRequest(BaseModel):
+    reason: str = Field(..., min_length=3, description="Mandatory logged reason for task reassignment (FR-24).")
+    assign_volunteer_user_id: Optional[str] = None
+
+
+class AdminFlagDonationRequest(BaseModel):
+    reason: str = Field(..., min_length=3, description="Mandatory logged reason for flagging donation.")
+    flag_type: str = "ADMIN_REVIEW"
+    severity: str = "HIGH"
+
+
+class StatusEventResponse(BaseModel):
+    id: str
+    entity_type: str
+    entity_id: str
+    from_status: str
+    to_status: str
+    actor_user_id: Optional[str] = None
+    actor_role: str
+    reason: Optional[str] = None
+    metadata_json: Dict[str, Any] = {}
+    is_simulated: bool = False
+    created_at: datetime
+
+
+class AdminActionResponse(BaseModel):
+    id: str
+    admin_user_id: Optional[str] = None
+    action_type: str
+    target_type: str
+    target_id: str
+    reason: str
+    details_json: Dict[str, Any] = {}
+    created_at: datetime
 
 
 class NotificationResponse(BaseModel):

@@ -28,7 +28,7 @@ class User(Base):
     email = Column(String(255), unique=True, nullable=True, index=True)
     password_hash = Column(String(255), nullable=False)
     full_name = Column(String(120), nullable=False)
-    role = Column(String(30), nullable=False, default="DONOR")  # DONOR, INDIVIDUAL, RECIPIENT, VOLUNTEER, ADMIN
+    role = Column(String(30), nullable=False, default="DONOR")  # DONOR, INDIVIDUAL, INDIVIDUAL_RECIPIENT, RECIPIENT, VOLUNTEER, ADMIN
     donor_category = Column(String(30), nullable=True)  # INDIVIDUAL, BUSINESS, ORGANIZATION
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
@@ -38,6 +38,13 @@ class User(Base):
     volunteer_profile = relationship(
         "VolunteerProfile",
         foreign_keys="VolunteerProfile.user_id",
+        back_populates="user",
+        uselist=False,
+        lazy="selectin",
+    )
+    individual_recipient_profile = relationship(
+        "IndividualRecipientProfile",
+        foreign_keys="IndividualRecipientProfile.user_id",
         back_populates="user",
         uselist=False,
         lazy="selectin",
@@ -57,7 +64,7 @@ class Organization(Base):
     darpan_registration_id = Column(String(50), nullable=True)
     address_line1 = Column(String(255), nullable=False)
     address_line2 = Column(String(255), nullable=True)
-    city = Column(String(100), nullable=False, default="Kochi")
+    city = Column(String(100), nullable=False, default="Thiruvananthapuram")
     state = Column(String(100), nullable=False, default="Kerala")
     pincode = Column(String(10), nullable=False)
     latitude = Column(Float, nullable=False)
@@ -155,6 +162,8 @@ class Donation(Base):
     latitude = Column(Float, nullable=False)
     longitude = Column(Float, nullable=False)
     donor_dropoff_possible = Column(Boolean, default=False)
+    allowed_pathways = Column(String(20), nullable=False, default="BOTH", index=True)  # ORGANIZATION, INDIVIDUAL, BOTH
+    is_simulated = Column(Boolean, nullable=False, default=False)
     state = Column(String(30), nullable=False, default="DRAFT", index=True)
     rescue_round = Column(Integer, default=1)
     safety_flag_count = Column(Integer, default=0)
@@ -206,8 +215,10 @@ class DonationClaim(Base):
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     donation_id = Column(String(36), ForeignKey("donations.id"), nullable=False, index=True)
     recipient_org_id = Column(String(36), ForeignKey("organizations.id"), nullable=True, index=True)
+    individual_recipient_user_id = Column(String(36), ForeignKey("users.id"), nullable=True, index=True)
     claimed_by_user_id = Column(String(36), ForeignKey("users.id"), nullable=False)
-    channel_type = Column(String(30), nullable=False, default="NGO_DISTRIBUTION")  # NGO_DISTRIBUTION, DIRECT_VOLUNTEER
+    channel_type = Column(String(30), nullable=False, default="NGO_DISTRIBUTION")  # NGO_DISTRIBUTION, DIRECT_VOLUNTEER, INDIVIDUAL_DIRECT
+    recipient_pathway = Column(String(20), nullable=False, default="ORGANIZATION")  # ORGANIZATION, INDIVIDUAL
     volunteer_user_id = Column(String(36), ForeignKey("users.id"), nullable=True, index=True)
     claimed_quantity = Column(Float, nullable=False)
     claimed_portions = Column(Integer, nullable=False)
@@ -220,7 +231,10 @@ class DonationClaim(Base):
     pickup_verified_at = Column(DateTime(timezone=True), nullable=True)
     handover_verified_at = Column(DateTime(timezone=True), nullable=True)
     handover_accepted = Column(Boolean, nullable=True)
+    verifier_role = Column(String(40), nullable=True)  # RECIPIENT, TRUSTED_VERIFIER, INDIVIDUAL_RECIPIENT, VOLUNTEER_WITNESS
+    verified_by_name = Column(String(120), nullable=True)
     rejection_reason = Column(Text, nullable=True)
+    is_simulated = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime(timezone=True), default=utc_now)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
@@ -333,8 +347,8 @@ class RecipientGroup(Base):
     managed_by_org_id = Column(String(36), ForeignKey("organizations.id"), nullable=True)
     approximate_headcount = Column(Integer, nullable=False, default=25)
     dietary_notes = Column(String(200), nullable=True)
-    latitude = Column(Float, nullable=False, default=9.9816)
-    longitude = Column(Float, nullable=False, default=76.2798)
+    latitude = Column(Float, nullable=False, default=8.5060)
+    longitude = Column(Float, nullable=False, default=76.9569)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
@@ -357,6 +371,9 @@ class DistributionTask(Base):
     accepted_at = Column(DateTime(timezone=True), nullable=True)
     collected_at = Column(DateTime(timezone=True), nullable=True)
     completed_at = Column(DateTime(timezone=True), nullable=True)
+    failure_reason = Column(Text, nullable=True)
+    escalation_status = Column(String(30), nullable=True)  # NONE, ESCALATED, REASSIGNED
+    reassigned_count = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
     claim = relationship("DonationClaim", back_populates="distribution_task", lazy="selectin")
@@ -422,6 +439,71 @@ class RankingSnapshot(Base):
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
     donation = relationship("Donation", back_populates="rankings", lazy="selectin")
+
+
+class IndividualRecipientProfile(Base):
+    """
+    Restricted, private profile for direct individual/household recipients (FR-10..FR-13).
+    NO public individual directory is ever exposed. Exact address and contact phone are
+    hidden except to the owner, admin, or authorized task participants.
+    """
+    __tablename__ = "individual_recipient_profiles"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(String(36), ForeignKey("users.id"), unique=True, nullable=False, index=True)
+    eligibility_status = Column(String(30), nullable=False, default="PENDING", index=True)  # PENDING, VERIFIED, REJECTED, SUSPENDED
+    approximate_area = Column(String(180), nullable=False)  # Coarse public-safe area e.g. "Kazhakkoottam, Thiruvananthapuram"
+    exact_address_private = Column(Text, nullable=True)  # Restricted: revealed only to authorized task participants / admin
+    contact_phone_private = Column(String(20), nullable=True)  # Restricted: revealed only to authorized task participants / admin
+    preferred_latitude = Column(Float, nullable=True, default=8.5246)
+    preferred_longitude = Column(Float, nullable=True, default=76.9598)
+    service_radius_km = Column(Float, nullable=False, default=10.0)
+    delivery_preferences = Column(JSON, default=dict)  # veg_only, preferred_window, pickup_or_delivery, forbidden_allergens, max_portions
+    consent_accepted = Column(Boolean, nullable=False, default=False)
+    consent_accepted_at = Column(DateTime(timezone=True), nullable=True)
+    verification_notes = Column(Text, nullable=True)
+    reviewed_by_admin_id = Column(String(36), ForeignKey("users.id"), nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    is_simulated = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+    user = relationship("User", foreign_keys=[user_id], back_populates="individual_recipient_profile", lazy="selectin")
+
+
+class StatusEvent(Base):
+    """
+    PRD v2.0 canonical lifecycle audit trail (FR-07, FR-20, FR-24).
+    """
+    __tablename__ = "status_events"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    entity_type = Column(String(40), nullable=False, index=True)  # DONATION, CLAIM, TASK, INDIVIDUAL_RECIPIENT
+    entity_id = Column(String(100), nullable=False, index=True)
+    from_status = Column(String(40), nullable=False)
+    to_status = Column(String(40), nullable=False)
+    actor_user_id = Column(String(36), ForeignKey("users.id"), nullable=True)
+    actor_role = Column(String(30), nullable=False)
+    reason = Column(Text, nullable=True)
+    metadata_json = Column(JSON, default=dict)
+    is_simulated = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class AdminAction(Base):
+    """
+    PRD v2.0 moderation and admin action record with mandatory logged reason (FR-24).
+    """
+    __tablename__ = "admin_actions"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    admin_user_id = Column(String(36), ForeignKey("users.id"), nullable=True, index=True)
+    action_type = Column(String(100), nullable=False, index=True)
+    target_type = Column(String(50), nullable=False)
+    target_id = Column(String(100), nullable=False, index=True)
+    reason = Column(Text, nullable=False)
+    details_json = Column(JSON, default=dict)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
 
 
 class AuditLog(Base):

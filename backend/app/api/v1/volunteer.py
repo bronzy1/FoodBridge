@@ -19,7 +19,9 @@ from backend.app.schemas.dtos import (
     VolunteerProfileResponse,
     DistributionTaskResponse,
     TaskStatusUpdateRequest,
+    TaskFailureReportRequest,
 )
+from backend.app.services.state_machine import DonationStateMachine
 from backend.app.api.deps import require_roles
 from backend.app.api.v1.claims import _claim_mutex
 from backend.app.services.audit_logger import AuditLogger
@@ -28,9 +30,10 @@ from backend.app.services.notifications import NotificationHub
 router = APIRouter(prefix="/volunteers", tags=["Volunteer Coordination"])
 
 ALLOWED_TASK_PROGRESSIONS = {
-    "PICKUP_SCHEDULED": {"COLLECTED", "CANCELLED"},
-    "COLLECTED": {"IN_TRANSIT", "DELIVERED", "DISTRIBUTED"},
-    "IN_TRANSIT": {"DELIVERED", "DISTRIBUTED"},
+    "PICKUP_SCHEDULED": {"COLLECTED", "FAILED", "CANCELLED"},
+    "COLLECTED": {"IN_TRANSIT", "DELIVERED", "DISTRIBUTED", "FAILED"},
+    "IN_TRANSIT": {"DELIVERED", "DISTRIBUTED", "FAILED"},
+    "FAILED": {"AVAILABLE", "CANCELLED"},
 }
 
 
@@ -83,13 +86,18 @@ def _format_task_row(
         or "Verified Donor"
     )
     masked_unassigned = (
-        donation.donor_type == "INDIVIDUAL"
+        (donation.donor_type == "INDIVIDUAL" or claim.recipient_pathway == "INDIVIDUAL")
         and volunteer_user_id is None
     )
     address = (
-        "Neighborhood pickup zone (exact address unlocked upon accept)"
+        "Approximate pickup zone (exact address unlocked upon task assignment)"
         if masked_unassigned
         else donation.pickup_address
+    )
+    safe_dropoff_label = (
+        "Approximate dropoff area (individual recipient details masked until assigned)"
+        if (claim.recipient_pathway == "INDIVIDUAL" and volunteer_user_id is None)
+        else dropoff_label
     )
     out_pickup_lat = round(pickup_lat, 2) if masked_unassigned else pickup_lat
     out_pickup_lon = round(pickup_lon, 2) if masked_unassigned else pickup_lon
@@ -113,7 +121,7 @@ def _format_task_row(
         pickup_address=address,
         pickup_lat=out_pickup_lat,
         pickup_lon=out_pickup_lon,
-        dropoff_label=dropoff_label,
+        dropoff_label=safe_dropoff_label,
         dropoff_lat=dropoff_lat,
         dropoff_lon=dropoff_lon,
         distance_km=round(distance_km, 1),
@@ -365,10 +373,10 @@ async def accept_volunteer_task(
             donation = don_res.scalar_one_or_none()
             rec_res = await db.execute(select(Organization).where(Organization.id == claim.recipient_org_id))
             recipient = rec_res.scalar_one_or_none()
-            p_lat = donation.latitude if donation else 9.9816
-            p_lon = donation.longitude if donation else 76.2798
-            d_lat = recipient.latitude if recipient else 9.9900
-            d_lon = recipient.longitude if recipient else 76.2900
+            p_lat = donation.latitude if donation else 8.5060
+            p_lon = donation.longitude if donation else 76.9569
+            d_lat = recipient.latitude if recipient else 8.5241
+            d_lon = recipient.longitude if recipient else 76.9366
             d_label = f"{recipient.name}, {recipient.city}" if recipient else "Verified Shelter"
             dist = haversine_distance_km(p_lat, p_lon, d_lat, d_lon)
 
@@ -542,7 +550,135 @@ async def update_volunteer_task_status(
         "task_id": task.id,
         "claim_id": claim.id,
         "status": task.status,
+        "prd_status": DonationStateMachine.to_prd_status(task.status),
         "collected_quantity": claim.collected_quantity,
         "delivered_quantity": claim.delivered_quantity,
         "confirmed_quantity": claim.confirmed_quantity,
+    }
+
+
+@router.post("/tasks/{task_id}/report-failed")
+async def report_failed_delivery_and_escalate(
+    task_id: str,
+    req: TaskFailureReportRequest,
+    current_user: User = Depends(require_roles(["VOLUNTEER", "ADMIN"])),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    FR-20: Reports a failed pickup/delivery with mandatory logged reason.
+    Supports escalating to Admin review and optionally releasing the task back to
+    the AVAILABLE pool for reassignment.
+    """
+    task_res = await db.execute(
+        select(DistributionTask).where(
+            or_(DistributionTask.id == task_id, DistributionTask.claim_id == task_id)
+        )
+    )
+    task = task_res.scalar_one_or_none()
+    if not task:
+        raise HTTPException(status_code=404, detail="Distribution task not found.")
+
+    if current_user.role != "ADMIN" and task.volunteer_user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the assigned volunteer or admin may report a failed delivery.")
+
+    claim_res = await db.execute(select(DonationClaim).where(DonationClaim.id == task.claim_id))
+    claim = claim_res.scalar_one_or_none()
+    if not claim:
+        raise HTTPException(status_code=404, detail="Allocation claim missing.")
+
+    prev_task_status = task.status
+    prev_vol_id = task.volunteer_user_id
+    reason_text = req.reason.strip()
+    now = datetime.now(timezone.utc)
+
+    task.failure_reason = reason_text
+    task.escalation_status = "ESCALATED" if req.escalate_to_admin else "NONE"
+
+    if prev_vol_id:
+        prof_res = await db.execute(select(VolunteerProfile).where(VolunteerProfile.user_id == prev_vol_id))
+        vol_prof = prof_res.scalar_one_or_none()
+        if vol_prof:
+            vol_prof.active_task_count = max(0, vol_prof.active_task_count - 1)
+
+    if req.reassign_to_pool:
+        task.status = "AVAILABLE"
+        task.volunteer_user_id = None
+        task.reassigned_count = (task.reassigned_count or 0) + 1
+        task.escalation_status = "REASSIGNED" if not req.escalate_to_admin else "ESCALATED"
+        claim.volunteer_user_id = None
+        claim.claim_status = "CLAIMED"
+    else:
+        task.status = "FAILED"
+        claim.claim_status = "FAILED"
+        claim.rejection_reason = reason_text
+
+    await AuditLogger.log_status_event(
+        db=db,
+        entity_type="TASK",
+        entity_id=task.id,
+        from_status=prev_task_status,
+        to_status=task.status,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        reason=reason_text,
+        metadata_json={
+            "claim_id": claim.id,
+            "previous_volunteer_id": prev_vol_id,
+            "reassign_to_pool": req.reassign_to_pool,
+            "escalate_to_admin": req.escalate_to_admin,
+        },
+        is_simulated=bool(getattr(claim, "is_simulated", False)),
+    )
+    await AuditLogger.log_admin_action(
+        db=db,
+        user_id=current_user.id,
+        action="DELIVERY_FAILURE_ESCALATED",
+        resource_type="DISTRIBUTION_TASK",
+        resource_id=task.id,
+        reason=reason_text,
+        details={
+            "claim_id": claim.id,
+            "reassign_to_pool": req.reassign_to_pool,
+            "escalate_to_admin": req.escalate_to_admin,
+            "new_status": task.status,
+        },
+    )
+
+    trace_res = await db.execute(
+        select(DonationTraceability).where(DonationTraceability.donation_id == claim.donation_id)
+    )
+    trace = trace_res.scalar_one_or_none()
+    if trace:
+        log = list(trace.full_trace_log or [])
+        log.append({
+            "timestamp": now.isoformat(),
+            "event": "DELIVERY_FAILED_ESCALATED",
+            "task_id": task.id,
+            "claim_id": claim.id,
+            "reason": reason_text,
+            "reassigned_to_pool": req.reassign_to_pool,
+            "escalated_to_admin": req.escalate_to_admin,
+        })
+        trace.full_trace_log = log
+
+    await db.commit()
+
+    NotificationHub.send_notification(
+        recipient_phone=current_user.phone_number,
+        title="Delivery Failure Logged",
+        message=(
+            f"Task #{task.id[:8]} marked {task.status} and logged for escalation/reassignment."
+        ),
+        category="DELIVERY_ESCALATION",
+        metadata={"task_id": task.id, "claim_id": claim.id, "reason": reason_text},
+    )
+
+    return {
+        "message": "Failed delivery logged and escalated.",
+        "task_id": task.id,
+        "claim_id": claim.id,
+        "status": task.status,
+        "escalation_status": task.escalation_status,
+        "reassigned_count": task.reassigned_count,
+        "failure_reason": task.failure_reason,
     }

@@ -11,24 +11,24 @@ from backend.app.core.security import hash_password
 from backend.app.models.entities import (
     User,
     Organization,
-    OrganizationVerification,
     RecipientProfile,
+    IndividualRecipientProfile,
     Donation,
-    DonationPhoto,
     DonationClaim,
     DonationTraceability,
+    SafetyFlag,
     VolunteerProfile,
     RecipientGroup,
     DistributionTask,
     DistributionBatch,
-    AuditLog,
+    StatusEvent,
+    AdminAction,
 )
 from backend.app.services.rescue_engine import RescuePriorityEngine
-from backend.app.services.notifications import NotificationHub
 
 
 async def reset_database():
-    print("🧹 [SIMULATED DATA] Dropping and recreating tables...")
+    print("🧹 [SAMPLE / SIMULATED DATA] Dropping and recreating tables...")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
@@ -39,26 +39,26 @@ async def reset_database():
 async def run_kerala_demo():
     await reset_database()
 
-    print("\n🌱 [SIMULATED DATA] Seeding Kerala Organizations (Kochi / Ernakulam)...")
+    print("\n🌱 [SAMPLE / SIMULATED DATA] Seeding Thiruvananthapuram, Kerala demo records...")
     async with AsyncSessionLocal() as db:
         now = datetime.now(timezone.utc)
 
-        # 1. Admin User
+        # 1. Admin User: Nithya Rajendran (Thiruvananthapuram)
         admin_user = User(
             phone_number="+919847000000",
-            email="admin@foodbridge.kerala.gov.in",
+            email="nithya.rajendran@foodbridge-demo.in",
             password_hash=hash_password("admin123"),
-            full_name="Deepa Nambiar (Food Safety Officer)",
+            full_name="Nithya Rajendran",
             role="ADMIN",
         )
         db.add(admin_user)
 
-        # 2. Donor: Grand Malabar Spice Restaurant (Marine Drive, Kochi)
+        # 2. Donor: Anjali Menon — Azad Hotel & Bakery, Palayam, Thiruvananthapuram
         donor_user = User(
             phone_number="+919847011111",
-            email="manager@malabarspice.in",
+            email="anjali.menon@azadpalayam-demo.in",
             password_hash=hash_password("donor123"),
-            full_name="Chef Ramesh Pillai",
+            full_name="Anjali Menon",
             role="DONOR",
             donor_category="BUSINESS",
         )
@@ -67,30 +67,30 @@ async def run_kerala_demo():
 
         donor_org = Organization(
             owner_user_id=donor_user.id,
-            name="Grand Malabar Spice Restaurant",
+            name="Azad Hotel & Bakery, Palayam",
             org_type="RESTAURANT",
             role_type="DONOR",
             donor_category="BUSINESS",
             fssai_license_number="11322007000888",
-            address_line1="Shanmugham Road, Marine Drive",
-            city="Kochi",
+            address_line1="University Road, Palayam",
+            city="Thiruvananthapuram",
             state="Kerala",
-            pincode="682011",
-            latitude=9.9816,
-            longitude=76.2798,
+            pincode="695034",
+            latitude=8.5060,
+            longitude=76.9569,
             contact_phone="+919847011111",
             operating_hours_start="07:00",
-            operating_hours_end="23:30",
+            operating_hours_end="23:00",
             verification_status="VERIFIED",
         )
         db.add(donor_org)
 
-        # 3. Recipient A: Snehabhavan Children's Shelter (Kaloor, Kochi - 3.2 km away)
+        # 3. Recipient Org A: Karunalayam Trust, Pattom — Fr. Mathews George
         rec_a_user = User(
             phone_number="+919847022222",
-            email="director@snehabhavan.org",
+            email="mathews.george@karunalayam-demo.in",
             password_hash=hash_password("shelter123"),
-            full_name="Sister Mary Grace",
+            full_name="Fr. Mathews George",
             role="RECIPIENT",
         )
         db.add(rec_a_user)
@@ -98,16 +98,16 @@ async def run_kerala_demo():
 
         rec_a_org = Organization(
             owner_user_id=rec_a_user.id,
-            name="Snehabhavan Children's Shelter",
+            name="Karunalayam Trust, Pattom",
             org_type="SHELTER",
             role_type="RECIPIENT",
             darpan_registration_id="KL/2021/0289110",
-            address_line1="St. Antony Road, Kaloor",
-            city="Kochi",
+            address_line1="Kesavadasapuram Road, Pattom",
+            city="Thiruvananthapuram",
             state="Kerala",
-            pincode="682017",
-            latitude=9.9984,
-            longitude=76.2921,
+            pincode="695004",
+            latitude=8.5241,
+            longitude=76.9366,
             contact_phone="+919847022222",
             verification_status="VERIFIED",
         )
@@ -129,12 +129,12 @@ async def run_kerala_demo():
         )
         db.add(rec_a_profile)
 
-        # 4. Recipient B: Ashraya Senior Care & Kitchen (Ravipuram, Kochi - 2.8 km away)
+        # 4. Recipient Org B: Kowdiar Community Care Kitchen
         rec_b_user = User(
             phone_number="+919847033333",
-            email="care@ashraya.org",
+            email="care@kowdiarkitchen-demo.in",
             password_hash=hash_password("ashraya123"),
-            full_name="Dr. K. G. Menon",
+            full_name="Suresh Nair",
             role="RECIPIENT",
         )
         db.add(rec_b_user)
@@ -142,16 +142,16 @@ async def run_kerala_demo():
 
         rec_b_org = Organization(
             owner_user_id=rec_b_user.id,
-            name="Ashraya Senior Care Home",
+            name="Kowdiar Community Care Kitchen",
             org_type="COMMUNITY_KITCHEN",
             role_type="RECIPIENT",
             darpan_registration_id="KL/2019/0154332",
-            address_line1="Ravipuram Road, MG Road South",
-            city="Kochi",
+            address_line1="Tutors Lane, Kowdiar",
+            city="Thiruvananthapuram",
             state="Kerala",
-            pincode="682016",
-            latitude=9.9620,
-            longitude=76.2890,
+            pincode="695003",
+            latitude=8.5246,
+            longitude=76.9598,
             contact_phone="+919847033333",
             verification_status="VERIFIED",
         )
@@ -167,16 +167,16 @@ async def run_kerala_demo():
             current_storage_utilized_kg=25.0,
             has_cold_storage=True,
             accepts_non_veg=True,
-            service_radius_km=10.0,
+            service_radius_km=12.0,
             historical_claims_completed=19,
             historical_claims_cancelled=0,
         )
         db.add(rec_b_profile)
 
-        # 5. Recipient C: Karunya Food Bank (Edappally, Kochi - 6.5 km away)
+        # 5. Recipient Org C: Kazhakkoottam Food Bank
         rec_c_user = User(
             phone_number="+919847044444",
-            email="contact@karunyafoodbank.in",
+            email="contact@kazhakfoodbank-demo.in",
             password_hash=hash_password("karunya123"),
             full_name="Abdul Rasheed",
             role="RECIPIENT",
@@ -186,16 +186,16 @@ async def run_kerala_demo():
 
         rec_c_org = Organization(
             owner_user_id=rec_c_user.id,
-            name="Karunya Community Food Bank",
+            name="Kazhakkoottam Community Food Bank",
             org_type="FOOD_BANK",
             role_type="RECIPIENT",
             darpan_registration_id="KL/2022/0311200",
-            address_line1="Toll Junction, Edappally",
-            city="Kochi",
+            address_line1="NH Bypass Junction, Kazhakkoottam",
+            city="Thiruvananthapuram",
             state="Kerala",
-            pincode="682024",
-            latitude=10.0240,
-            longitude=76.3080,
+            pincode="695582",
+            latitude=8.5686,
+            longitude=76.8731,
             contact_phone="+919847044444",
             verification_status="VERIFIED",
         )
@@ -217,266 +217,65 @@ async def run_kerala_demo():
         )
         db.add(rec_c_profile)
 
-        # 6. Recipient D: Hope Haven (Thevara, Kochi - 4.1 km away)
-        rec_d_user = User(
-            phone_number="+919847055555",
-            email="admin@hopehaven.org",
-            password_hash=hash_password("haven123"),
-            full_name="Mathew Varghese",
-            role="RECIPIENT",
-        )
-        db.add(rec_d_user)
-        await db.flush()
-
-        rec_d_org = Organization(
-            owner_user_id=rec_d_user.id,
-            name="Hope Haven Transit Shelter",
-            org_type="SHELTER",
-            role_type="RECIPIENT",
-            darpan_registration_id="KL/2023/0445500",
-            address_line1="Ferry Road, Thevara",
-            city="Kochi",
-            state="Kerala",
-            pincode="682013",
-            latitude=9.9320,
-            longitude=76.2990,
-            contact_phone="+919847055555",
-            verification_status="VERIFIED",
-        )
-        db.add(rec_d_org)
-        await db.flush()
-
-        rec_d_profile = RecipientProfile(
-            organization_id=rec_d_org.id,
-            daily_expected_demand_meals=50,
-            daily_meals_received_today=15,
-            meals_received_past_7_days=90,
-            max_storage_capacity_kg=80.0,
-            current_storage_utilized_kg=20.0,
-            has_cold_storage=True,
-            accepts_non_veg=True,
-            service_radius_km=10.0,
-            historical_claims_completed=12,
-            historical_claims_cancelled=1,
-        )
-        db.add(rec_d_profile)
-
-        # 7. Individual Household Donor: Meera Nair (Panampilly Nagar, Kochi)
+        # 6. Individual Household Donor: Vineeth Krishnan (Kowdiar, Thiruvananthapuram)
         individual_user = User(
             phone_number="+919847066666",
-            email="meera.nair@keralahome.in",
+            email="vineeth.krishnan@kowdiar-demo.in",
             password_hash=hash_password("home123"),
-            full_name="Meera Nair",
+            full_name="Vineeth Krishnan",
             role="INDIVIDUAL",
         )
         db.add(individual_user)
 
-        await db.commit()
-        print("✅ Registered 1 Business Donor, 1 Individual Donor, and 4 Verified Recipient Organizations in Kochi.")
-
-        # ==========================================
-        # STEP 1: CREATE 100-PORTION DONATION
-        # ==========================================
-        print("\n🍲 [STEP 1] Donor creates 100-portion banquet surplus donation...")
-        donation = Donation(
-            donor_org_id=donor_org.id,
-            created_by_user_id=donor_user.id,
-            title="Surplus Kerala Vegetable Biryani & Soya Kurma",
-            food_category="COOKED_MEALS",
-            veg_non_veg="VEG",
-            total_quantity=100.0,
-            available_quantity=100.0,
-            claimed_quantity=0.0,
-            unit="PORTIONS",
-            estimated_portions=100,
-            preparation_timestamp=now - timedelta(hours=2),
-            consume_by_timestamp=now + timedelta(hours=3),  # 3 hours remaining!
-            pickup_start_timestamp=now,
-            pickup_end_timestamp=now + timedelta(hours=2),
-            storage_condition_declared="HEATED_WARMER",
-            allergens_declared=["DAIRY", "NUTS"],
-            pickup_address="Grand Malabar Spice, Shanmugham Road, Marine Drive, Kochi",
-            latitude=9.9816,
-            longitude=76.2798,
-            state="AVAILABLE",
-            human_listing_confirmed=True,
-            additional_notes="Prepared for evening wedding banquet. Packed safely in stainless steel insulated chafing trays.",
+        # 7. Private Individual Recipient: Meenu Suresh (Kazhakkoottam — NO public directory!)
+        ind_rec_user = User(
+            phone_number="+919847099111",
+            email="meenu.suresh@private-demo.in",
+            password_hash=hash_password("recipient123"),
+            full_name="Meenu Suresh",
+            role="INDIVIDUAL_RECIPIENT",
         )
-        db.add(donation)
+        db.add(ind_rec_user)
         await db.flush()
 
-        # Add trace
-        trace = DonationTraceability(
-            donation_id=donation.id,
-            full_trace_log=[
-                {
-                    "timestamp": now.isoformat(),
-                    "event": "DONATION_PUBLISHED",
-                    "actor_name": donor_user.full_name,
-                    "quantity": 100.0,
-                    "unit": "PORTIONS",
-                    "human_confirmed": True,
-                }
-            ],
+        ind_rec_profile = IndividualRecipientProfile(
+            user_id=ind_rec_user.id,
+            eligibility_status="VERIFIED",
+            approximate_area="Kazhakkoottam, Thiruvananthapuram",
+            exact_address_private="TC 14/228, Green Valley Lane, Kazhakkoottam (demo masked)",
+            contact_phone_private="+919847099111",
+            preferred_latitude=8.5686,
+            preferred_longitude=76.8731,
+            service_radius_km=15.0,
+            delivery_preferences={
+                "veg_only": True,
+                "pickup_or_delivery": "DELIVERY_PREFERRED",
+                "preferred_window": "18:00-20:00",
+                "forbidden_allergens": [],
+                "max_portions": 4,
+            },
+            consent_accepted=True,
+            consent_accepted_at=now - timedelta(days=2),
+            verification_notes="Sample/simulated eligibility review for prototype demonstration.",
+            reviewed_by_admin_id=admin_user.id,
+            reviewed_at=now - timedelta(days=1),
+            is_simulated=True,
         )
-        db.add(trace)
-        await db.commit()
-        await db.refresh(donation)
-        print(f"✅ Published Donation #{donation.id[:8]} with Total: {donation.total_quantity} portions.")
+        db.add(ind_rec_profile)
 
-        # ==========================================
-        # STEP 2: RESCUE ENGINE RANKING
-        # ==========================================
-        print("\n⚖️ [STEP 2] Running Rescue Priority Engine to rank eligible recipients...")
-        candidates = [
-            (rec_a_org, rec_a_profile),
-            (rec_b_org, rec_b_profile),
-            (rec_c_org, rec_c_profile),
-            (rec_d_org, rec_d_profile),
-        ]
-        ranked_offers = RescuePriorityEngine.rank_recipients(donation, candidates, current_time=now)
-        for i, offer in enumerate(ranked_offers, 1):
-            print(f"   Rank #{i}: {offer.recipient_org.name} | Score: {offer.score:.4f} | Dist: {offer.distance_km} km ({offer.transit_minutes} min)")
-            print(f"           Explanation: {offer.explanation}")
-
-        # ==========================================
-        # STEP 3: THREE PARTIAL CLAIMS (40 + 35 + 25 = 100)
-        # ==========================================
-        print("\n📦 [STEP 3] Executing 3 sequential partial claims...")
-
-        # Claim 1: Snehabhavan (40 portions)
-        print("   -> Recipient A (Snehabhavan) claiming 40 portions...")
-        donation.available_quantity -= 40.0
-        donation.claimed_quantity += 40.0
-        donation.state = "PARTIALLY_CLAIMED"
-        claim_1 = DonationClaim(
-            donation_id=donation.id,
-            recipient_org_id=rec_a_org.id,
-            claimed_by_user_id=rec_a_user.id,
-            claimed_quantity=40.0,
-            claimed_portions=40,
-            claim_status="CLAIMED",
-            transport_mode="RECIPIENT_PICKUP",
-            estimated_pickup_time=now + timedelta(minutes=45),
-        )
-        db.add(claim_1)
-        await db.commit()
-        print(f"      Success! Claimed: 40 portions. Remaining: {donation.available_quantity} portions.")
-
-        # Claim 2: Ashraya Senior Care (35 portions)
-        print("   -> Recipient B (Ashraya Senior Care) claiming 35 portions...")
-        donation.available_quantity -= 35.0
-        donation.claimed_quantity += 35.0
-        donation.state = "PARTIALLY_CLAIMED"
-        claim_2 = DonationClaim(
-            donation_id=donation.id,
-            recipient_org_id=rec_b_org.id,
-            claimed_by_user_id=rec_b_user.id,
-            claimed_quantity=35.0,
-            claimed_portions=35,
-            claim_status="CLAIMED",
-            transport_mode="RECIPIENT_PICKUP",
-            estimated_pickup_time=now + timedelta(minutes=60),
-        )
-        db.add(claim_2)
-        await db.commit()
-        print(f"      Success! Claimed: 35 portions. Remaining: {donation.available_quantity} portions.")
-
-        # Claim 3: Karunya Food Bank (25 portions)
-        print("   -> Recipient C (Karunya Food Bank) claiming remaining 25 portions...")
-        donation.available_quantity -= 25.0
-        donation.claimed_quantity += 25.0
-        donation.state = "CLAIMED"  # Available is now 0!
-        claim_3 = DonationClaim(
-            donation_id=donation.id,
-            recipient_org_id=rec_c_org.id,
-            claimed_by_user_id=rec_c_user.id,
-            claimed_quantity=25.0,
-            claimed_portions=25,
-            claim_status="CLAIMED",
-            transport_mode="RECIPIENT_PICKUP",
-            estimated_pickup_time=now + timedelta(minutes=75),
-        )
-        db.add(claim_3)
-        await db.commit()
-        print(f"      Success! Claimed: 25 portions. Remaining: {donation.available_quantity} portions (State: {donation.state}).")
-
-        # ==========================================
-        # STEP 4: 4TH CLAIM ATTEMPT REFUSAL
-        # ==========================================
-        print("\n🚫 [STEP 4] 4th Recipient (Hope Haven) attempts to claim 15 portions...")
-        requested_qty = 15.0
-        if requested_qty > donation.available_quantity:
-            print(f"   [BACKEND REFUSAL CODE 409 CONFLICT]")
-            print(f"   ❌ Claim Refused: Requested {requested_qty} portions, but available is {donation.available_quantity} portions.")
-            print(f"   🛡️ Invariant Maintained: total_claimed ({donation.claimed_quantity}) <= total_quantity ({donation.total_quantity}).")
-
-        print("\n🏠 [STEP 5] Seeding Individual Household Donation (Meera Nair, Panampilly Nagar)...")
-        home_donation = Donation(
-            donor_org_id=None,
-            created_by_user_id=individual_user.id,
-            donor_type="INDIVIDUAL",
-            donor_category="INDIVIDUAL",
-            food_source_type="HOMEMADE",
-            donor_display_label="Household Donor • Panampilly Nagar, Kochi",
-            title="Home-Prepared Appam & Coconut Vegetable Stew",
-            food_category="COOKED_MEALS",
-            veg_non_veg="VEG",
-            total_quantity=12.0,
-            available_quantity=12.0,
-            claimed_quantity=0.0,
-            unit="PORTIONS",
-            estimated_portions=12,
-            preparation_timestamp=now - timedelta(hours=1),
-            consume_by_timestamp=now + timedelta(hours=4),
-            pickup_start_timestamp=now,
-            pickup_end_timestamp=now + timedelta(hours=3),
-            storage_condition_declared="AMBIENT",
-            allergens_declared=[],
-            pickup_address="Flat 4B, Green Meadows, Panampilly Nagar, Kochi",
-            latitude=9.9635,
-            longitude=76.2940,
-            donor_dropoff_possible=True,
-            state="AVAILABLE",
-            human_listing_confirmed=True,
-            additional_notes="Freshly cooked at home for family gathering, kept covered in food-grade steel containers.",
-        )
-        db.add(home_donation)
-        await db.flush()
-        db.add(
-            DonationTraceability(
-                donation_id=home_donation.id,
-                full_trace_log=[
-                    {
-                        "timestamp": now.isoformat(),
-                        "event": "DONATION_PUBLISHED",
-                        "actor_id": individual_user.id,
-                        "donor_type": "INDIVIDUAL",
-                        "food_source_type": "HOMEMADE",
-                        "human_confirmed": True,
-                    }
-                ],
-            )
-        )
-        await db.commit()
-        print(f"✅ Seeded Household Donation #{home_donation.id[:8]} ({home_donation.title}).")
-
-        # ==========================================
-        # STEP 6: VOLUNTEERS, RECIPIENT GROUPS & DUAL-CHANNEL SEED
-        # ==========================================
-        print("\n🚴 [STEP 6] Seeding Verified & Pending Volunteers + Privacy-Safe Recipient Groups...")
+        # 8. Volunteers: Biju Thomas (verified) & Kavya Nair (pending)
         vol_verified_user = User(
             phone_number="+919847077777",
-            email="volunteer@foodbridge.in",
+            email="biju.thomas@foodbridge-demo.in",
             password_hash=hash_password("vol123"),
-            full_name="Arjun Menon",
+            full_name="Biju Thomas",
             role="VOLUNTEER",
         )
         vol_pending_user = User(
             phone_number="+919847088888",
-            email="pendingvol@foodbridge.in",
+            email="kavya.nair@foodbridge-demo.in",
             password_hash=hash_password("vol123"),
-            full_name="Lakshmi Krishnan",
+            full_name="Kavya Nair",
             role="VOLUNTEER",
         )
         db.add(vol_verified_user)
@@ -489,11 +288,11 @@ async def run_kerala_demo():
                 vehicle_type="TWO_WHEELER",
                 max_carrying_capacity_kg=30.0,
                 is_available=True,
-                current_lat=9.9740,
-                current_lon=76.2880,
+                current_lat=8.5241,
+                current_lon=76.9366,
                 verification_status="VERIFIED",
                 id_document_type="DRIVING_LICENSE",
-                id_document_url="https://storage.foodbridge.in/volunteers/kl07-dl-4444.pdf",
+                id_document_url="https://storage.foodbridge.in/volunteers/kl01-dl-4444.pdf",
                 service_radius_km=15.0,
                 completed_distributions_count=14,
                 reliability_score=0.97,
@@ -507,8 +306,8 @@ async def run_kerala_demo():
                 vehicle_type="CAR",
                 max_carrying_capacity_kg=60.0,
                 is_available=True,
-                current_lat=10.0150,
-                current_lon=76.3400,
+                current_lat=8.5500,
+                current_lon=76.9100,
                 verification_status="PENDING",
                 id_document_type="AADHAAR_REF",
                 id_document_url="https://storage.foodbridge.in/volunteers/pending-5555.pdf",
@@ -516,60 +315,171 @@ async def run_kerala_demo():
             )
         )
 
-        group_south = RecipientGroup(
-            name="Ernakulam South Community Kitchen",
-            area_label="Ernakulam South Junction Area, Kochi",
-            community_type="COMMUNITY_KITCHEN",
+        # Community outreach groups (anonymized, no individual resident PII)
+        group_east_fort = RecipientGroup(
+            name="East Fort Transit Outreach Point",
+            area_label="East Fort Bus Stand Area, Thiruvananthapuram",
+            community_type="OUTREACH_POINT",
             managed_by_org_id=rec_a_org.id,
             approximate_headcount=45,
             dietary_notes="Veg preferred; zero nut-allergen meals.",
-            latitude=9.9692,
-            longitude=76.2904,
+            latitude=8.4830,
+            longitude=76.9476,
         )
-        group_harbour = RecipientGroup(
-            name="Mattancherry Night Shelter Outreach",
-            area_label="Mattancherry Ferry Road, West Kochi",
-            community_type="OUTREACH_POINT",
-            managed_by_org_id=None,
-            approximate_headcount=30,
+        group_kazhak = RecipientGroup(
+            name="Kazhakkoottam Evening Kitchen",
+            area_label="Near Technopark Phase 1 Gate, Kazhakkoottam",
+            community_type="COMMUNITY_KITCHEN",
+            managed_by_org_id=rec_c_org.id,
+            approximate_headcount=35,
             dietary_notes="Balanced warm dinner portions.",
-            latitude=9.9578,
-            longitude=76.2590,
+            latitude=8.5581,
+            longitude=76.8816,
         )
-        db.add(group_south)
-        db.add(group_harbour)
+        db.add(group_east_fort)
+        db.add(group_kazhak)
+        await db.commit()
+
+        # ==========================================
+        # DONATION 1: Organization-only surplus (Azad Hotel & Bakery, Palayam)
+        # ==========================================
+        donation_org = Donation(
+            donor_org_id=donor_org.id,
+            created_by_user_id=donor_user.id,
+            donor_type="DONOR",
+            donor_category="BUSINESS",
+            food_source_type="COMMERCIAL_PREPARED",
+            donor_display_label="Azad Hotel & Bakery, Palayam",
+            title="Surplus Vegetable Biryani & Kurma",
+            food_category="COOKED_MEALS",
+            veg_non_veg="VEG",
+            total_quantity=100.0,
+            available_quantity=35.0,
+            claimed_quantity=65.0,
+            unit="PORTIONS",
+            estimated_portions=100,
+            preparation_timestamp=now - timedelta(hours=2),
+            consume_by_timestamp=now + timedelta(hours=3),
+            pickup_start_timestamp=now,
+            pickup_end_timestamp=now + timedelta(hours=2),
+            storage_condition_declared="HEATED_WARMER",
+            allergens_declared=["DAIRY", "NUTS"],
+            pickup_address="Azad Hotel & Bakery, University Road, Palayam, Thiruvananthapuram",
+            latitude=8.5060,
+            longitude=76.9569,
+            allowed_pathways="ORGANIZATION",
+            is_simulated=True,
+            state="PARTIALLY_CLAIMED",
+            human_listing_confirmed=True,
+            additional_notes="Sample/simulated banquet surplus kept in insulated stainless steel trays.",
+        )
+        db.add(donation_org)
         await db.flush()
 
-        # Mark Snehabhavan Claim #1 as delivered & confirmed via community batch for accurate initial metrics
-        claim_1.claim_status = "DELIVERED"
-        claim_1.collected_quantity = 40.0
-        claim_1.delivered_quantity = 40.0
-        claim_1.confirmed_quantity = 40.0
-        claim_1.handover_accepted = True
-        claim_1.handover_verified_at = now - timedelta(minutes=10)
+        # Rules-based ranking preview
+        ranked = RescuePriorityEngine.rank_recipients(
+            donation_org,
+            [(rec_a_org, rec_a_profile), (rec_b_org, rec_b_profile), (rec_c_org, rec_c_profile)],
+            current_time=now,
+        )
+        for i, offer in enumerate(ranked, 1):
+            print(f"   Rules-based Rank #{i}: {offer.recipient_org.name} | Score: {offer.score:.4f} | {offer.distance_km} km")
+
+        # Claim 1 (DELIVERED — counted in impact!)
+        claim_delivered = DonationClaim(
+            donation_id=donation_org.id,
+            recipient_org_id=rec_a_org.id,
+            claimed_by_user_id=rec_a_user.id,
+            channel_type="NGO_DISTRIBUTION",
+            recipient_pathway="ORGANIZATION",
+            claimed_quantity=40.0,
+            claimed_portions=40,
+            collected_quantity=40.0,
+            delivered_quantity=40.0,
+            confirmed_quantity=40.0,
+            claim_status="DELIVERED",
+            transport_mode="RECIPIENT_PICKUP",
+            handover_accepted=True,
+            verifier_role="RECIPIENT",
+            verified_by_name="Fr. Mathews George",
+            handover_verified_at=now - timedelta(minutes=10),
+            is_simulated=True,
+        )
+        db.add(claim_delivered)
+        await db.flush()
 
         db.add(
             DistributionBatch(
-                allocation_id=claim_1.id,
-                recipient_group_id=group_south.id,
+                allocation_id=claim_delivered.id,
+                recipient_group_id=group_east_fort.id,
                 quantity_distributed=40.0,
                 estimated_portions=40,
                 status="CONFIRMED",
-                notes="Hot biryani trays verified at 68C and served at Ernakulam South Community Kitchen.",
+                notes="Sample/simulated confirmed delivery at East Fort Transit Outreach Point.",
                 confirmed_at=now - timedelta(minutes=5),
                 confirmed_by_user_id=rec_a_user.id,
             )
         )
 
-        # Seed Direct Volunteer Allocation + Task on portion of Home-Prepared Appam & Stew
-        home_donation.available_quantity = 6.0
-        home_donation.claimed_quantity = 6.0
-        home_donation.state = "PARTIALLY_CLAIMED"
+        # Claim 2 (CLAIMED / pending pickup — NOT counted in delivered impact!)
+        claim_pending = DonationClaim(
+            donation_id=donation_org.id,
+            recipient_org_id=rec_b_org.id,
+            claimed_by_user_id=rec_b_user.id,
+            channel_type="NGO_DISTRIBUTION",
+            recipient_pathway="ORGANIZATION",
+            claimed_quantity=25.0,
+            claimed_portions=25,
+            claim_status="CLAIMED",
+            transport_mode="RECIPIENT_PICKUP",
+            estimated_pickup_time=now + timedelta(minutes=45),
+            is_simulated=True,
+        )
+        db.add(claim_pending)
+
+        # ==========================================
+        # DONATION 2: BOTH pathways — Household surplus (Vineeth Krishnan, Kowdiar)
+        # ==========================================
+        home_donation = Donation(
+            donor_org_id=None,
+            created_by_user_id=individual_user.id,
+            donor_type="INDIVIDUAL",
+            donor_category="INDIVIDUAL",
+            food_source_type="HOMEMADE",
+            donor_display_label="Household Donor • Kowdiar, Thiruvananthapuram",
+            title="Home-Prepared Appam & Vegetable Stew",
+            food_category="COOKED_MEALS",
+            veg_non_veg="VEG",
+            total_quantity=12.0,
+            available_quantity=6.0,
+            claimed_quantity=6.0,
+            unit="PORTIONS",
+            estimated_portions=12,
+            preparation_timestamp=now - timedelta(hours=1),
+            consume_by_timestamp=now + timedelta(hours=4),
+            pickup_start_timestamp=now,
+            pickup_end_timestamp=now + timedelta(hours=3),
+            storage_condition_declared="AMBIENT",
+            allergens_declared=[],
+            pickup_address="Flat 4B, Kowdiar Gardens, Thiruvananthapuram",
+            latitude=8.5246,
+            longitude=76.9598,
+            donor_dropoff_possible=True,
+            allowed_pathways="BOTH",
+            is_simulated=True,
+            state="PARTIALLY_CLAIMED",
+            human_listing_confirmed=True,
+            additional_notes="Sample/simulated household surplus in covered steel containers.",
+        )
+        db.add(home_donation)
+        await db.flush()
+
         direct_claim = DonationClaim(
             donation_id=home_donation.id,
             recipient_org_id=None,
             claimed_by_user_id=vol_verified_user.id,
             channel_type="DIRECT_VOLUNTEER",
+            recipient_pathway="ORGANIZATION",
             volunteer_user_id=vol_verified_user.id,
             claimed_quantity=6.0,
             claimed_portions=6,
@@ -579,30 +489,188 @@ async def run_kerala_demo():
             claim_status="COLLECTED",
             transport_mode="DIRECT_VOLUNTEER",
             pickup_verified_at=now - timedelta(minutes=8),
+            is_simulated=True,
         )
         db.add(direct_claim)
         await db.flush()
 
-        direct_task = DistributionTask(
-            claim_id=direct_claim.id,
-            channel_type="DIRECT_VOLUNTEER",
-            volunteer_user_id=vol_verified_user.id,
-            status="COLLECTED",
-            pickup_lat=home_donation.latitude,
-            pickup_lon=home_donation.longitude,
-            dropoff_lat=group_harbour.latitude,
-            dropoff_lon=group_harbour.longitude,
-            pickup_address=home_donation.pickup_address,
-            dropoff_label=group_harbour.name,
-            distance_km=4.1,
-            accepted_at=now - timedelta(minutes=15),
-            collected_at=now - timedelta(minutes=8),
+        db.add(
+            DistributionTask(
+                claim_id=direct_claim.id,
+                channel_type="DIRECT_VOLUNTEER",
+                volunteer_user_id=vol_verified_user.id,
+                status="COLLECTED",
+                pickup_lat=home_donation.latitude,
+                pickup_lon=home_donation.longitude,
+                dropoff_lat=group_kazhak.latitude,
+                dropoff_lon=group_kazhak.longitude,
+                pickup_address=home_donation.pickup_address,
+                dropoff_label=group_kazhak.name,
+                distance_km=9.8,
+                accepted_at=now - timedelta(minutes=15),
+                collected_at=now - timedelta(minutes=8),
+            )
         )
-        db.add(direct_task)
-        await db.commit()
-        print("✅ Seeded dual-channel volunteers, community recipient groups, confirmed NGO batch, and direct volunteer task.")
 
-        print("\n🎉 Demonstration complete. Database is populated with realistic Kochi demo data.")
+        # ==========================================
+        # DONATION 3: INDIVIDUAL-only pathway (Bakery packs for direct household pickup/delivery)
+        # ==========================================
+        individual_only_donation = Donation(
+            donor_org_id=donor_org.id,
+            created_by_user_id=donor_user.id,
+            donor_type="DONOR",
+            donor_category="BUSINESS",
+            food_source_type="PACKAGED_UNOPENED",
+            is_unopened_packaged=True,
+            package_expiry_date=now + timedelta(days=3),
+            donor_display_label="Azad Hotel & Bakery, Palayam",
+            title="Sealed Whole Wheat Bread & Bun Packs",
+            food_category="BAKERY_AND_BREAD",
+            veg_non_veg="VEG",
+            total_quantity=10.0,
+            available_quantity=10.0,
+            claimed_quantity=0.0,
+            unit="PORTIONS",
+            estimated_portions=10,
+            preparation_timestamp=now - timedelta(hours=3),
+            consume_by_timestamp=now + timedelta(hours=10),
+            pickup_start_timestamp=now,
+            pickup_end_timestamp=now + timedelta(hours=6),
+            storage_condition_declared="AMBIENT",
+            allergens_declared=["GLUTEN"],
+            pickup_address="Azad Hotel & Bakery, University Road, Palayam, Thiruvananthapuram",
+            latitude=8.5060,
+            longitude=76.9569,
+            donor_dropoff_possible=True,
+            allowed_pathways="INDIVIDUAL",
+            is_simulated=True,
+            state="AVAILABLE",
+            human_listing_confirmed=True,
+            additional_notes="Sample/simulated unopened packs reserved for private individual recipient pathway.",
+        )
+        db.add(individual_only_donation)
+
+        # ==========================================
+        # DONATION 4: EXPIRED sample (must block requests & exclude from impact)
+        # ==========================================
+        expired_donation = Donation(
+            donor_org_id=donor_org.id,
+            created_by_user_id=donor_user.id,
+            donor_type="DONOR",
+            donor_category="BUSINESS",
+            food_source_type="COMMERCIAL_PREPARED",
+            donor_display_label="Azad Hotel & Bakery, Palayam",
+            title="Expired Lunch Chappathi Pack (Demo)",
+            food_category="COOKED_MEALS",
+            veg_non_veg="VEG",
+            total_quantity=15.0,
+            available_quantity=15.0,
+            claimed_quantity=0.0,
+            unit="PORTIONS",
+            estimated_portions=15,
+            preparation_timestamp=now - timedelta(hours=8),
+            consume_by_timestamp=now - timedelta(hours=1),
+            pickup_start_timestamp=now - timedelta(hours=7),
+            pickup_end_timestamp=now - timedelta(hours=2),
+            storage_condition_declared="AMBIENT",
+            allergens_declared=["GLUTEN"],
+            pickup_address="Azad Hotel & Bakery, University Road, Palayam, Thiruvananthapuram",
+            latitude=8.5060,
+            longitude=76.9569,
+            allowed_pathways="BOTH",
+            is_simulated=True,
+            state="EXPIRED",
+            human_listing_confirmed=True,
+        )
+        db.add(expired_donation)
+
+        # Traceability & Audit Trail Samples
+        db.add(
+            DonationTraceability(
+                donation_id=donation_org.id,
+                full_trace_log=[
+                    {
+                        "timestamp": now.isoformat(),
+                        "event": "DONATION_PUBLISHED",
+                        "actor_name": donor_user.full_name,
+                        "pathway": "ORGANIZATION",
+                        "is_simulated": True,
+                    }
+                ],
+            )
+        )
+        db.add(
+            StatusEvent(
+                entity_type="DONATION",
+                entity_id=donation_org.id,
+                from_status="DRAFT",
+                to_status="AVAILABLE",
+                actor_user_id=donor_user.id,
+                actor_role="DONOR",
+                reason="Human donor confirmed listing and safety checklist (sample/simulated).",
+                is_simulated=True,
+            )
+        )
+        db.add(
+            AdminAction(
+                admin_user_id=admin_user.id,
+                action_type="REVIEW_INDIVIDUAL_RECIPIENT",
+                target_type="INDIVIDUAL_RECIPIENT",
+                target_id=ind_rec_profile.id,
+                reason="Sample/simulated eligibility review approved for Thiruvananthapuram prototype.",
+                details_json={"approximate_area": ind_rec_profile.approximate_area, "is_simulated": True},
+            )
+        )
+
+        # Add a flagged sample donation for moderation queue visibility
+        flagged_donation = Donation(
+            donor_org_id=donor_org.id,
+            created_by_user_id=donor_user.id,
+            donor_type="DONOR",
+            donor_category="BUSINESS",
+            food_source_type="COMMERCIAL_PREPARED",
+            donor_display_label="Azad Hotel & Bakery, Palayam",
+            title="Flagged Evening Curry Batch (Demo)",
+            food_category="COOKED_MEALS",
+            veg_non_veg="VEG",
+            total_quantity=10.0,
+            available_quantity=10.0,
+            claimed_quantity=0.0,
+            unit="PORTIONS",
+            estimated_portions=10,
+            preparation_timestamp=now - timedelta(hours=3),
+            consume_by_timestamp=now + timedelta(hours=2),
+            pickup_start_timestamp=now,
+            pickup_end_timestamp=now + timedelta(hours=1),
+            storage_condition_declared="AMBIENT",
+            allergens_declared=[],
+            pickup_address="Azad Hotel & Bakery, University Road, Palayam, Thiruvananthapuram",
+            latitude=8.5060,
+            longitude=76.9569,
+            allowed_pathways="BOTH",
+            is_simulated=True,
+            state="FLAGGED",
+            safety_flag_count=1,
+            human_listing_confirmed=True,
+        )
+        db.add(flagged_donation)
+        await db.flush()
+        db.add(
+            SafetyFlag(
+                donation_id=flagged_donation.id,
+                flag_type="CONTAINER_SEAL_CONCERN",
+                severity="HIGH",
+                reported_by_user_id=vol_verified_user.id,
+                description="Sample/simulated flag: lid seal requires admin verification before pickup.",
+                is_resolved=False,
+            )
+        )
+
+        await db.commit()
+        print("✅ Seeded Thiruvananthapuram / Kerala demo data (ALL marked is_simulated=True).")
+        print("   Personas: Anjali Menon (Donor, Palayam), Fr. Mathews George (Karunalayam Trust, Pattom),")
+        print("             Biju Thomas (Volunteer, Pattom), Vineeth Krishnan (Household Donor, Kowdiar),")
+        print("             Nithya Rajendran (Admin), Meenu Suresh (Private Individual Recipient, Kazhakkoottam).")
 
 
 if __name__ == "__main__":

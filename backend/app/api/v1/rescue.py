@@ -48,7 +48,7 @@ async def get_ranked_rescue_offers(
 
     # Fetch available donations
     donations_stmt = select(Donation).where(
-        Donation.state.in_(["AVAILABLE", "MATCHED", "PARTIALLY_CLAIMED"]),
+        Donation.state.in_(["AVAILABLE", "MATCHED", "PARTIALLY_CLAIMED", "REQUESTED"]),
         Donation.available_quantity > 0,
     )
     donations_res = await db.execute(donations_stmt)
@@ -86,6 +86,9 @@ async def get_ranked_rescue_offers(
                     explanation_text=cand_score.explanation,
                     factor_breakdown=cand_score.factors,
                     effective_weights=cand_score.weights,
+                    method_label=cand_score.method_label,
+                    is_ai=cand_score.is_ai,
+                    reasons=cand_score.reasons,
                 )
             )
 
@@ -96,12 +99,12 @@ async def get_ranked_rescue_offers(
                 rescue_round=d.rescue_round,
                 final_score=cand_score.score,
                 hard_filter_passed=True,
-                time_feasibility_score=cand_score.factors.get("time_feasibility", 0.0),
-                unmet_demand_score=cand_score.factors.get("unmet_demand", 0.0),
-                fairness_score=cand_score.factors.get("fairness", 0.0),
-                diet_fit_score=cand_score.factors.get("diet_fit", 0.0),
-                storage_score=cand_score.factors.get("storage_headroom", 0.0),
-                reliability_score=cand_score.factors.get("reliability", 0.0),
+                time_feasibility_score=cand_score.factors.get("pickup_feasibility_distance", 0.0),
+                unmet_demand_score=cand_score.factors.get("quantity_capacity_fit", 0.0),
+                fairness_score=cand_score.factors.get("urgency", 0.0),
+                diet_fit_score=cand_score.factors.get("recipient_preference", 0.0),
+                storage_score=cand_score.factors.get("quantity_capacity_fit", 0.0),
+                reliability_score=cand_score.factors.get("recipient_preference", 0.0),
                 effective_weights=cand_score.weights,
                 explanation_text=cand_score.explanation,
             )
@@ -144,7 +147,7 @@ async def get_volunteer_rescue_offers(
         )
 
     donations_stmt = select(Donation).where(
-        Donation.state.in_(["AVAILABLE", "MATCHED", "PARTIALLY_CLAIMED"]),
+        Donation.state.in_(["AVAILABLE", "MATCHED", "PARTIALLY_CLAIMED", "REQUESTED"]),
         Donation.available_quantity > 0,
     )
     donations = (await db.execute(donations_stmt)).scalars().all()
@@ -177,6 +180,9 @@ async def get_volunteer_rescue_offers(
                     explanation_text=cand.explanation,
                     factor_breakdown=cand.factors,
                     effective_weights=cand.weights,
+                    method_label=cand.method_label,
+                    is_ai=cand.is_ai,
+                    reasons=cand.reasons,
                 )
             )
 

@@ -8,8 +8,12 @@ DEFAULT_SQLITE_DB = BACKEND_DIR / "foodbridge.db"
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "FoodBridge"
-    VERSION: str = "1.0.0"
+    VERSION: str = "2.0.0"
     API_V1_STR: str = "/api/v1"
+    DEFAULT_CITY: str = "Thiruvananthapuram"
+    DEFAULT_STATE: str = "Kerala"
+    DEFAULT_LAT: float = 8.5060
+    DEFAULT_LON: float = 76.9569
     
     # Security
     JWT_SECRET: str = "foodbridge-super-secret-jwt-key-for-development-2026-kerala"
@@ -20,13 +24,11 @@ class Settings(BaseSettings):
     # Default to sqlite+aiosqlite in backend/ for consistent execution from any cwd
     DATABASE_URL: str = f"sqlite+aiosqlite:///{DEFAULT_SQLITE_DB.as_posix()}"
     
-    # Rescue Engine Default Weights
-    WEIGHT_TIME_FEASIBILITY: float = 0.25
-    WEIGHT_UNMET_DEMAND: float = 0.20
-    WEIGHT_FAIRNESS: float = 0.20
-    WEIGHT_DIET_FIT: float = 0.15
-    WEIGHT_STORAGE_HEADROOM: float = 0.10
-    WEIGHT_CLAIM_RELIABILITY: float = 0.10
+    # PRD v2.0 Explainable Rules-Based Matching Weights (sum = 1.00; NOT AI)
+    WEIGHT_PICKUP_FEASIBILITY_DISTANCE: float = 0.35
+    WEIGHT_URGENCY: float = 0.30
+    WEIGHT_QUANTITY_CAPACITY_FIT: float = 0.25
+    WEIGHT_RECIPIENT_PREFERENCE: float = 0.10
     
     # Rescue Urgency Settings
     URGENCY_THRESHOLD_HOURS: float = 2.0
@@ -40,14 +42,14 @@ class Settings(BaseSettings):
     # Impact conversion
     KG_PER_MEAL: float = 0.40  # 400g per meal estimate
     
-    # Sandbox Notifications
+    # Sandbox Notifications & Honesty Banner (FR-26)
     SANDBOX_SMS_MODE: bool = True
-    SIMULATED_DATA_BANNER: str = "SIMULATED DATA"
+    SIMULATED_DATA_BANNER: str = "SAMPLE / SIMULATED DATA"
     
     # CORS
     BACKEND_CORS_ORIGINS: List[str] = ["*"]
     
-    # Gemini AI & Uploads
+    # Listing Draft Helper (optional external vision model; human verification mandatory)
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
     UPLOADS_DIR: str = str(BACKEND_DIR / "uploads")

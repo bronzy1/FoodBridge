@@ -13,7 +13,7 @@ from backend.app.schemas.dtos import (
 from backend.app.api.deps import get_current_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
-ALLOWED_ROLES = {"DONOR", "INDIVIDUAL", "BUSINESS", "ORGANIZATION", "RECIPIENT", "VOLUNTEER", "ADMIN"}
+ALLOWED_ROLES = {"DONOR", "INDIVIDUAL", "INDIVIDUAL_RECIPIENT", "BUSINESS", "ORGANIZATION", "RECIPIENT", "VOLUNTEER", "ADMIN"}
 ALLOWED_DONOR_CATEGORIES = {"INDIVIDUAL", "BUSINESS", "ORGANIZATION"}
 
 

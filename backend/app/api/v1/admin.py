@@ -8,18 +8,27 @@ from backend.app.models.entities import (
     User,
     Organization,
     OrganizationVerification,
+    IndividualRecipientProfile,
     SafetyFlag,
     AuditLog,
+    AdminAction,
+    StatusEvent,
     Donation,
     DonationClaim,
+    DistributionTask,
     VolunteerProfile,
 )
 from backend.app.schemas.dtos import (
     VerificationReviewRequest,
     VolunteerReviewRequest,
+    IndividualRecipientReviewRequest,
     AdminRankingOverrideRequest,
+    AdminTaskReassignRequest,
+    AdminFlagDonationRequest,
     ChannelMetricsBreakdown,
     ChannelSummaryResponse,
+    StatusEventResponse,
+    AdminActionResponse,
 )
 from backend.app.api.deps import require_roles
 from backend.app.services.audit_logger import AuditLogger
@@ -297,3 +306,228 @@ async def get_dual_channel_summary(
         verified_ngos_count=sum(1 for o in ngos if o.verification_status == "VERIFIED"),
         pending_ngos_count=sum(1 for o in ngos if o.verification_status == "PENDING"),
     )
+
+
+@router.get("/individual-recipients/queue")
+async def list_individual_recipient_review_queue(
+    status_filter: Optional[str] = None,
+    current_user: User = Depends(require_roles(["ADMIN"])),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Admin-only restricted review queue for individual recipients (FR-13, FR-24).
+    """
+    stmt = select(IndividualRecipientProfile, User).join(
+        User, IndividualRecipientProfile.user_id == User.id
+    )
+    if status_filter:
+        stmt = stmt.where(IndividualRecipientProfile.eligibility_status == status_filter.strip().upper())
+    else:
+        stmt = stmt.where(IndividualRecipientProfile.eligibility_status == "PENDING")
+    stmt = stmt.order_by(IndividualRecipientProfile.created_at.desc())
+
+    rows = (await db.execute(stmt)).all()
+    return [
+        {
+            "profile_id": prof.id,
+            "user_id": u.id,
+            "full_name": u.full_name,
+            "approximate_area": prof.approximate_area,
+            "eligibility_status": prof.eligibility_status,
+            "consent_accepted": prof.consent_accepted,
+            "delivery_preferences": prof.delivery_preferences or {},
+            "is_simulated": prof.is_simulated,
+            "submitted_at": prof.created_at,
+        }
+        for prof, u in rows
+    ]
+
+
+@router.post("/individual-recipients/{profile_id}/review")
+async def review_individual_recipient_eligibility(
+    profile_id: str,
+    req: IndividualRecipientReviewRequest,
+    current_user: User = Depends(require_roles(["ADMIN"])),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        select(IndividualRecipientProfile).where(IndividualRecipientProfile.id == profile_id)
+    )
+    profile = res.scalar_one_or_none()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Individual recipient profile not found.")
+
+    prev_status = profile.eligibility_status
+    new_status = "VERIFIED" if req.approved else "REJECTED"
+    profile.eligibility_status = new_status
+    profile.verification_notes = req.reason.strip()
+    profile.reviewed_by_admin_id = current_user.id
+    profile.reviewed_at = datetime.now(timezone.utc)
+
+    await AuditLogger.log_status_event(
+        db=db,
+        entity_type="INDIVIDUAL_RECIPIENT",
+        entity_id=profile.id,
+        from_status=prev_status,
+        to_status=new_status,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        reason=req.reason.strip(),
+        is_simulated=profile.is_simulated,
+    )
+    await AuditLogger.log_admin_action(
+        db=db,
+        user_id=current_user.id,
+        action="REVIEW_INDIVIDUAL_RECIPIENT",
+        resource_type="INDIVIDUAL_RECIPIENT",
+        resource_id=profile.id,
+        reason=req.reason.strip(),
+        details={"approved": req.approved, "new_status": new_status},
+    )
+    await db.commit()
+    return {
+        "message": "Individual recipient eligibility reviewed.",
+        "profile_id": profile.id,
+        "eligibility_status": profile.eligibility_status,
+        "reason": req.reason.strip(),
+    }
+
+
+@router.post("/donations/{donation_id}/flag")
+async def admin_flag_donation(
+    donation_id: str,
+    req: AdminFlagDonationRequest,
+    current_user: User = Depends(require_roles(["ADMIN"])),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(select(Donation).where(Donation.id == donation_id))
+    donation = res.scalar_one_or_none()
+    if not donation:
+        raise HTTPException(status_code=404, detail="Donation not found.")
+
+    prev_state = donation.state
+    donation.state = "FLAGGED"
+    donation.safety_flag_count = (donation.safety_flag_count or 0) + 1
+
+    flag = SafetyFlag(
+        donation_id=donation.id,
+        flag_type=req.flag_type.strip().upper(),
+        severity=req.severity.strip().upper(),
+        reported_by_user_id=current_user.id,
+        description=req.reason.strip(),
+        is_resolved=False,
+    )
+    db.add(flag)
+    await AuditLogger.log_state_transition(
+        db=db,
+        donation_id=donation.id,
+        from_state=prev_state,
+        to_state="FLAGGED",
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        trigger_event="ADMIN_FLAGGED_DONATION",
+        reason=req.reason.strip(),
+        is_simulated=bool(getattr(donation, "is_simulated", False)),
+    )
+    await AuditLogger.log_admin_action(
+        db=db,
+        user_id=current_user.id,
+        action="FLAG_DONATION",
+        resource_type="DONATION",
+        resource_id=donation.id,
+        reason=req.reason.strip(),
+        details={"flag_type": flag.flag_type, "severity": flag.severity},
+    )
+    await db.commit()
+    return {
+        "message": "Donation flagged for moderation review.",
+        "donation_id": donation.id,
+        "state": donation.state,
+        "reason": req.reason.strip(),
+    }
+
+
+@router.post("/tasks/{task_id}/reassign")
+async def admin_reassign_task(
+    task_id: str,
+    req: AdminTaskReassignRequest,
+    current_user: User = Depends(require_roles(["ADMIN"])),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(select(DistributionTask).where(DistributionTask.id == task_id))
+    task = res.scalar_one_or_none()
+    if not task:
+        raise HTTPException(status_code=404, detail="Distribution task not found.")
+
+    prev_status = task.status
+    prev_vol_id = task.volunteer_user_id
+    reason_text = req.reason.strip()
+
+    if req.assign_volunteer_user_id:
+        task.volunteer_user_id = req.assign_volunteer_user_id
+        task.status = "PICKUP_SCHEDULED"
+        task.escalation_status = "REASSIGNED"
+    else:
+        task.volunteer_user_id = None
+        task.status = "AVAILABLE"
+        task.escalation_status = "REASSIGNED"
+    task.reassigned_count = (task.reassigned_count or 0) + 1
+    task.failure_reason = reason_text
+
+    await AuditLogger.log_status_event(
+        db=db,
+        entity_type="TASK",
+        entity_id=task.id,
+        from_status=prev_status,
+        to_status=task.status,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        reason=reason_text,
+        metadata_json={"previous_volunteer_id": prev_vol_id, "new_volunteer_id": task.volunteer_user_id},
+    )
+    await AuditLogger.log_admin_action(
+        db=db,
+        user_id=current_user.id,
+        action="ADMIN_REASSIGN_TASK",
+        resource_type="DISTRIBUTION_TASK",
+        resource_id=task.id,
+        reason=reason_text,
+        details={"previous_volunteer_id": prev_vol_id, "new_volunteer_id": task.volunteer_user_id},
+    )
+    await db.commit()
+    return {
+        "message": "Task reassigned successfully.",
+        "task_id": task.id,
+        "status": task.status,
+        "volunteer_user_id": task.volunteer_user_id,
+        "reassigned_count": task.reassigned_count,
+    }
+
+
+@router.get("/status-events", response_model=List[StatusEventResponse])
+async def list_status_events(
+    entity_type: Optional[str] = None,
+    entity_id: Optional[str] = None,
+    limit: int = 100,
+    current_user: User = Depends(require_roles(["ADMIN"])),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(StatusEvent)
+    if entity_type:
+        stmt = stmt.where(StatusEvent.entity_type == entity_type.strip().upper())
+    if entity_id:
+        stmt = stmt.where(StatusEvent.entity_id == entity_id)
+    stmt = stmt.order_by(StatusEvent.created_at.desc()).limit(limit)
+    rows = (await db.execute(stmt)).scalars().all()
+    return rows
+
+
+@router.get("/actions", response_model=List[AdminActionResponse])
+async def list_admin_actions(
+    limit: int = 100,
+    current_user: User = Depends(require_roles(["ADMIN"])),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(AdminAction).order_by(AdminAction.created_at.desc()).limit(limit)
+    rows = (await db.execute(stmt)).scalars().all()
+    return rows
