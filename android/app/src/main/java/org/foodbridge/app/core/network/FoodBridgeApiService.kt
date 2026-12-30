@@ -25,12 +25,12 @@ interface FoodBridgeApiService {
     suspend fun getMyOrganization(): Response<OrganizationDto>
 
     // Private Individual Recipient profile (strictly self-scoped, NO public directory)
-    @POST("api/v1/individuals/profile")
+    @POST("api/v1/individual-recipients/profile")
     suspend fun registerIndividualRecipientProfile(
         @Body body: @JvmSuppressWildcards Map<String, Any>
     ): Response<IndividualRecipientProfileDto>
 
-    @GET("api/v1/individuals/profile/my")
+    @GET("api/v1/individual-recipients/profile/my")
     suspend fun getMyIndividualRecipientProfile(): Response<IndividualRecipientProfileDto>
 
     @POST("api/v1/organizations/verification")
