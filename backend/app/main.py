@@ -17,6 +17,7 @@ from backend.app.api.v1.impact import router as impact_router
 from backend.app.api.v1.notifications import router as notification_router
 from backend.app.api.v1.volunteer import router as volunteer_router
 from backend.app.api.v1.distributions import router as distributions_router
+from backend.app.api.v1.individual_recipients import router as individual_recipient_router
 
 
 @asynccontextmanager
@@ -32,7 +33,11 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
-    description="FoodBridge API: Surplus food rescue coordination layer for the Indian context (Kerala).",
+    description=(
+        "FoodBridge API (PRD v2.0): Surplus food rescue coordination layer for "
+        "Thiruvananthapuram, Kerala. Prototype uses rules-based matching (not AI) "
+        "and marks demo/seed records as sample/simulated data."
+    ),
     lifespan=lifespan,
 )
 
@@ -61,6 +66,7 @@ app.include_router(impact_router, prefix=api_v1)
 app.include_router(notification_router, prefix=api_v1)
 app.include_router(volunteer_router, prefix=api_v1)
 app.include_router(distributions_router, prefix=api_v1)
+app.include_router(individual_recipient_router, prefix=api_v1)
 
 
 @app.get("/health")
@@ -69,7 +75,9 @@ async def health_check():
         "status": "healthy",
         "service": settings.PROJECT_NAME,
         "version": settings.VERSION,
-        "environment": "KERALA_PILOT_PROTOTYPE",
+        "environment": "THIRUVANANTHAPURAM_PILOT_PROTOTYPE",
+        "city": settings.DEFAULT_CITY,
+        "matching_method": "Rules-based matching",
         "notice": settings.SIMULATED_DATA_BANNER,
     }
 
@@ -77,8 +85,12 @@ async def health_check():
 @app.get("/")
 async def root():
     return {
-        "message": "Welcome to FoodBridge API",
+        "message": "Welcome to FoodBridge API (PRD v2.0)",
         "docs_url": "/docs",
         "api_version": settings.VERSION,
-        "disclaimer": "AI assists data entry only. AI never certifies food safety.",
+        "matching_method": "Deterministic rules-based matching (35/30/25/10 — not AI)",
+        "disclaimer": (
+            "Listing Draft Helper assists data entry only and never certifies food safety. "
+            "FoodBridge does not guarantee food safety or claim unvalidated emissions savings."
+        ),
     }

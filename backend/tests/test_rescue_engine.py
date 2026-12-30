@@ -31,9 +31,9 @@ def make_dummy_donation(
         pickup_end_timestamp=now + timedelta(hours=1),
         storage_condition_declared=storage,
         allergens_declared=allergens or [],
-        pickup_address="Marine Drive, Kochi",
-        latitude=9.9816,
-        longitude=76.2798,
+        pickup_address="Azad Hotel & Bakery, Palayam, Thiruvananthapuram",
+        latitude=8.5060,
+        longitude=76.9569,
         state="AVAILABLE",
         safety_flag_count=safety_flags,
     )
@@ -42,10 +42,10 @@ def make_dummy_donation(
 
 def make_dummy_recipient(
     org_id: str = "rec-1",
-    name: str = "Kerala Shelter",
+    name: str = "Karunalayam Trust",
     verified: bool = True,
-    lat: float = 9.9984,
-    lon: float = 76.2921,
+    lat: float = 8.5241,
+    lon: float = 76.9366,
     unmet_demand: int = 80,
     has_cold_storage: bool = True,
     accepts_non_veg: bool = True,
@@ -57,10 +57,10 @@ def make_dummy_recipient(
         name=name,
         org_type="SHELTER",
         role_type="RECIPIENT",
-        address_line1="Kaloor",
-        city="Kochi",
+        address_line1="Pattom",
+        city="Thiruvananthapuram",
         state="Kerala",
-        pincode="682017",
+        pincode="695004",
         latitude=lat,
         longitude=lon,
         contact_phone="+919847000000",
@@ -132,9 +132,9 @@ def test_hard_filter_safety_flag_rejected():
     assert score.rejection_reason == "UNRESOLVED_SAFETY_FLAGS"
 
 
-def test_rescue_engine_urgency_weight_ramping():
-    # When deadline is < 2 hours away, time feasibility weight increases dynamically
-    don_normal = make_dummy_donation(consume_in_hours=4.0)
+def test_rescue_engine_prd_v2_weights_and_urgency_score():
+    # PRD v2.0 deterministic weights: 35 / 30 / 25 / 10 (never labeled as AI)
+    don_normal = make_dummy_donation(consume_in_hours=8.0)
     don_urgent = make_dummy_donation(consume_in_hours=1.0)
     org, prof = make_dummy_recipient()
 
@@ -143,7 +143,15 @@ def test_rescue_engine_urgency_weight_ramping():
 
     assert score_normal.hard_filter_passed
     assert score_urgent.hard_filter_passed
-    assert score_urgent.weights["time_feasibility"] > score_normal.weights["time_feasibility"]
+    assert score_urgent.method_label == "Rules-based matching"
+    assert score_urgent.is_ai is False
+    assert score_urgent.weights == {
+        "pickup_feasibility_distance": 0.35,
+        "urgency": 0.30,
+        "quantity_capacity_fit": 0.25,
+        "recipient_preference": 0.10,
+    }
+    assert score_urgent.factors["urgency"] > score_normal.factors["urgency"]
 
 
 def test_plain_language_explanation_contains_context():
@@ -160,8 +168,8 @@ def make_dummy_volunteer(
     user_id: str = "vol-1",
     verified: bool = True,
     available: bool = True,
-    lat: float = 9.985,
-    lon: float = 76.285,
+    lat: float = 8.510,
+    lon: float = 76.950,
     radius_km: float = 12.0,
     capacity_kg: float = 20.0,
     active_tasks: int = 0,
@@ -202,8 +210,8 @@ def test_volunteer_hard_filters_and_ranking():
     assert RescuePriorityEngine.evaluate_volunteer_candidate(don, u_tiny, p_tiny).rejection_reason == "INSUFFICIENT_CARRYING_CAPACITY"
 
     # Closer volunteer with zero active tasks outranks busier farther volunteer
-    u_near, p_near = make_dummy_volunteer("vol-5", lat=9.982, lon=76.280, capacity_kg=20.0, active_tasks=0)
-    u_busy, p_busy = make_dummy_volunteer("vol-6", lat=10.030, lon=76.330, capacity_kg=20.0, active_tasks=3)
+    u_near, p_near = make_dummy_volunteer("vol-5", lat=8.507, lon=76.956, capacity_kg=20.0, active_tasks=0)
+    u_busy, p_busy = make_dummy_volunteer("vol-6", lat=8.568, lon=76.873, capacity_kg=20.0, active_tasks=3)
     ranked = RescuePriorityEngine.rank_volunteers(don, [(u_busy, p_busy), (u_near, p_near)])
     assert len(ranked) == 2
     assert ranked[0].volunteer_user.id == "vol-5"

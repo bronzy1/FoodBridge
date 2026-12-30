@@ -182,11 +182,14 @@ async def test_full_api_lifecycle():
         assert res.status_code == 200
         assert res.json()["claim_status"] == "DELIVERED"
 
-        # Check impact metrics
+        # Check impact metrics (live non-simulated API records)
         res = await client.get("/api/v1/impact/metrics", headers=rec_headers)
         assert res.status_code == 200
         impact = res.json()
-        assert impact["status_label"] == "SIMULATED DATA"
+        assert impact["status_label"] == "REPORTED DELIVERED RECORDS"
+        assert impact["is_simulated"] is False
+        assert impact["delivered_records_only"] is True
+        assert impact["co2_claims_included"] is False
         assert impact["estimated_meals_rescued"] == 40
         assert impact["total_kg_rescued"] == 16.0  # 40 * 0.40 kg
 
@@ -878,9 +881,9 @@ async def test_confirmed_only_impact_and_db_notifications():
             "pickup_end_timestamp": (now + timedelta(hours=6)).isoformat(),
             "storage_condition_declared": "AMBIENT",
             "allergens_declared": ["GLUTEN"],
-            "pickup_address": "Kaloor Stadium Link Rd, Kochi",
-            "latitude": 9.995,
-            "longitude": 76.298,
+            "pickup_address": "Palayam Junction, Thiruvananthapuram",
+            "latitude": 8.5060,
+            "longitude": 76.9569,
         })
         don_id = draft.json()["id"]
         await client.post(
@@ -908,8 +911,8 @@ async def test_confirmed_only_impact_and_db_notifications():
             "vehicle_type": "TWO_WHEELER",
             "max_carrying_capacity_kg": 25.0,
             "service_radius_km": 15.0,
-            "current_lat": 9.99,
-            "current_lon": 76.29,
+            "current_lat": 8.5060,
+            "current_lon": 76.9569,
             "id_document_type": "DRIVING_LICENSE",
             "id_document_url": "https://storage.foodbridge.in/dl-imp.pdf",
         })
@@ -927,8 +930,8 @@ async def test_confirmed_only_impact_and_db_notifications():
 
         # Volunteer creates group and claims 15 portions (NOT yet collected/confirmed)
         grp = await client.post("/api/v1/distributions/groups", headers=v_headers, json={
-            "name": "Kaloor Comm Kitchen",
-            "area_label": "Kaloor, Kochi",
+            "name": "Pattom Community Kitchen",
+            "area_label": "Pattom, Thiruvananthapuram",
             "community_type": "COMMUNITY_KITCHEN",
             "approximate_headcount": 30,
         })

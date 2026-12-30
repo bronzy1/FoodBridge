@@ -12,7 +12,8 @@ from backend.app.core.config import settings
 logger = logging.getLogger(__name__)
 
 ADVISORY_DISCLAIMER = (
-    "ADVISORY DRAFT ONLY: AI does NOT certify food safety, compliance, or edibility. "
+    "LISTING DRAFT HELPER — ADVISORY DRAFT ONLY: Automated extraction assists form entry only "
+    "and does NOT certify food safety, compliance, or edibility. "
     "Human donor review and verification of all values is strictly mandatory before publishing."
 )
 
@@ -26,8 +27,8 @@ ALLOWED_FOOD_CATEGORIES = {
 ALLOWED_VEG_NON_VEG = {"VEG", "NON_VEG"}
 ALLOWED_UNITS = {"PORTIONS", "KG"}
 
-GEMINI_VISION_PROMPT = """You are an assistant for FoodBridge, a surplus food rescue platform in Kerala, India.
-Analyze the food photo and optional donor notes to draft a surplus food listing.
+GEMINI_VISION_PROMPT = """You are a listing draft helper for FoodBridge, a surplus food rescue coordination prototype in Thiruvananthapuram, Kerala, India.
+Analyze the food photo and optional donor notes to draft a surplus food listing for human review.
 CRITICAL: You are drafting advisory metadata ONLY. Never claim or certify that food is safe or edible.
 
 Return ONLY a valid JSON object with these exact keys:

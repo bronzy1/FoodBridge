@@ -167,9 +167,9 @@ async def create_direct_volunteer_claim(
                 ),
             )
 
-    dropoff_lat = 9.9692
-    dropoff_lon = 76.2904
-    dropoff_label = "Community Distribution Point (Verified Outreach)"
+    dropoff_lat = 8.5241
+    dropoff_lon = 76.9366
+    dropoff_label = "Community Distribution Point (Thiruvananthapuram)"
     if req.recipient_group_id:
         grp_res = await db.execute(select(RecipientGroup).where(RecipientGroup.id == req.recipient_group_id))
         group = grp_res.scalar_one_or_none()
@@ -186,10 +186,23 @@ async def create_direct_volunteer_claim(
 
         if not donation:
             raise HTTPException(status_code=404, detail="Donation not found.")
-        if donation.state not in ["AVAILABLE", "MATCHED", "PARTIALLY_CLAIMED"]:
+        if not DonationStateMachine.is_requestable(donation.state):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Donation is in state '{donation.state}' and cannot be claimed.",
+            )
+        consume_by = donation.consume_by_timestamp
+        if consume_by.tzinfo is None:
+            consume_by = consume_by.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) >= consume_by:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Donation has expired past its consume-by deadline and cannot be claimed.",
+            )
+        if (donation.safety_flag_count or 0) > 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Donation has unresolved safety flags and cannot be claimed.",
             )
         if req.claimed_quantity > donation.available_quantity:
             raise HTTPException(

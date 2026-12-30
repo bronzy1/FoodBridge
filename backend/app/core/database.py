@@ -92,6 +92,8 @@ def migrate_schema_if_needed(sync_conn) -> None:
                     latitude FLOAT NOT NULL,
                     longitude FLOAT NOT NULL,
                     donor_dropoff_possible BOOLEAN,
+                    allowed_pathways VARCHAR(20) NOT NULL DEFAULT 'BOTH',
+                    is_simulated BOOLEAN NOT NULL DEFAULT 0,
                     state VARCHAR(30) NOT NULL,
                     rescue_round INTEGER,
                     safety_flag_count INTEGER,
@@ -148,6 +150,8 @@ def migrate_schema_if_needed(sync_conn) -> None:
                 "is_unopened_packaged": "BOOLEAN",
                 "package_expiry_date": "DATETIME",
                 "donor_display_label": "VARCHAR(150)",
+                "allowed_pathways": "VARCHAR(20) NOT NULL DEFAULT 'BOTH'",
+                "is_simulated": "BOOLEAN NOT NULL DEFAULT 0",
             }
             for col_name, col_def in additive_donation_cols.items():
                 if col_name not in cols:
@@ -247,11 +251,28 @@ def migrate_schema_if_needed(sync_conn) -> None:
         else:
             additive_claim_cols = {
                 "channel_type": "VARCHAR(30) NOT NULL DEFAULT 'NGO_DISTRIBUTION'",
+                "recipient_pathway": "VARCHAR(20) NOT NULL DEFAULT 'ORGANIZATION'",
+                "individual_recipient_user_id": "VARCHAR(36)",
                 "volunteer_user_id": "VARCHAR(36)",
                 "collected_quantity": "FLOAT NOT NULL DEFAULT 0.0",
                 "delivered_quantity": "FLOAT NOT NULL DEFAULT 0.0",
                 "confirmed_quantity": "FLOAT NOT NULL DEFAULT 0.0",
+                "verifier_role": "VARCHAR(40)",
+                "verified_by_name": "VARCHAR(120)",
+                "is_simulated": "BOOLEAN NOT NULL DEFAULT 0",
             }
             for col_name, col_def in additive_claim_cols.items():
                 if col_name not in c_cols:
                     sync_conn.execute(text(f"ALTER TABLE donation_claims ADD COLUMN {col_name} {col_def}"))
+
+    tasks_info = sync_conn.execute(text("PRAGMA table_info('distribution_tasks')")).fetchall()
+    if tasks_info:
+        t_cols = {row[1] for row in tasks_info}
+        additive_task_cols = {
+            "failure_reason": "TEXT",
+            "escalation_status": "VARCHAR(30)",
+            "reassigned_count": "INTEGER NOT NULL DEFAULT 0",
+        }
+        for col_name, col_def in additive_task_cols.items():
+            if col_name not in t_cols:
+                sync_conn.execute(text(f"ALTER TABLE distribution_tasks ADD COLUMN {col_name} {col_def}"))

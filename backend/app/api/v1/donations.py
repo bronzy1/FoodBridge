@@ -43,6 +43,7 @@ router = APIRouter(prefix="/donations", tags=["Donations"])
 ALLOWED_FOOD_SOURCE_TYPES = {"HOMEMADE", "PACKAGED_UNOPENED", "COMMERCIAL_PREPARED"}
 ALLOWED_STORAGE_CONDITIONS = {"HEATED_WARMER", "REFRIGERATED", "FROZEN", "AMBIENT"}
 ALLOWED_SAFETY_SEVERITIES = {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
+ALLOWED_PATHWAYS = {"ORGANIZATION", "INDIVIDUAL", "BOTH"}
 ALLOWED_UPLOAD_CONTENT_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 MIME_TO_EXTENSION = {
     "image/jpeg": ".jpg",
@@ -220,6 +221,12 @@ async def create_donation_draft(
 ):
     is_individual = current_user.role == "INDIVIDUAL"
     normalized_source = _validate_food_source_and_safety(req, is_individual=is_individual)
+    normalized_pathway = (req.allowed_pathways or "BOTH").strip().upper()
+    if normalized_pathway not in ALLOWED_PATHWAYS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid allowed_pathways '{req.allowed_pathways}'. Allowed: {sorted(ALLOWED_PATHWAYS)}.",
+        )
 
     org = None
     if not is_individual:
@@ -266,6 +273,8 @@ async def create_donation_draft(
         latitude=req.latitude,
         longitude=req.longitude,
         donor_dropoff_possible=req.donor_dropoff_possible,
+        allowed_pathways=normalized_pathway,
+        is_simulated=False,
         state="DRAFT",
         human_listing_confirmed=False,
         additional_notes=req.additional_notes,
@@ -459,7 +468,7 @@ async def cancel_donation(
 async def report_donation_safety_concern(
     donation_id: str,
     req: DonationSafetyReportRequest,
-    current_user: User = Depends(require_roles(["RECIPIENT", "VOLUNTEER", "ADMIN"])),
+    current_user: User = Depends(require_roles(["RECIPIENT", "INDIVIDUAL_RECIPIENT", "VOLUNTEER", "ADMIN"])),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -489,6 +498,18 @@ async def report_donation_safety_concern(
     )
     db.add(flag)
     donation.safety_flag_count = (donation.safety_flag_count or 0) + 1
+    await AuditLogger.log_status_event(
+        db=db,
+        entity_type="DONATION",
+        entity_id=donation.id,
+        from_status=donation.state,
+        to_status="FLAGGED",
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        reason=req.description.strip(),
+        metadata_json={"flag_type": flag.flag_type, "severity": severity},
+        is_simulated=donation.is_simulated,
+    )
 
     trace_stmt = select(DonationTraceability).where(DonationTraceability.donation_id == donation.id)
     t_res = await db.execute(trace_stmt)
@@ -566,6 +587,7 @@ async def list_donations(
             stmt = stmt.where(Donation.state.in_(["AVAILABLE", "MATCHED", "PARTIALLY_CLAIMED"]))
 
         if current_user.role == "RECIPIENT":
+            stmt = stmt.where(Donation.allowed_pathways.in_(["ORGANIZATION", "BOTH"]))
             org_stmt = select(Organization).where(Organization.owner_user_id == current_user.id)
             org_res = await db.execute(org_stmt)
             rec_org = org_res.scalar_one_or_none()
@@ -577,6 +599,15 @@ async def list_donations(
                     )
                 )
                 claimed_donation_ids = set(c_res.scalars().all())
+        elif current_user.role == "INDIVIDUAL_RECIPIENT":
+            stmt = stmt.where(Donation.allowed_pathways.in_(["INDIVIDUAL", "BOTH"]))
+            c_res = await db.execute(
+                select(DonationClaim.donation_id).where(
+                    DonationClaim.individual_recipient_user_id == current_user.id,
+                    DonationClaim.claim_status != "CANCELLED",
+                )
+            )
+            claimed_donation_ids = set(c_res.scalars().all())
 
     stmt = stmt.order_by(Donation.created_at.desc())
     result = await db.execute(stmt)
@@ -792,7 +823,10 @@ def _to_donation_response(
         latitude=out_lat,
         longitude=out_lon,
         donor_dropoff_possible=d.donor_dropoff_possible,
+        allowed_pathways=getattr(d, "allowed_pathways", None) or "BOTH",
+        is_simulated=bool(getattr(d, "is_simulated", False)),
         state=d.state,
+        prd_status=DonationStateMachine.to_prd_status(d.state),
         rescue_round=d.rescue_round,
         safety_flag_count=d.safety_flag_count,
         human_listing_confirmed=d.human_listing_confirmed,
