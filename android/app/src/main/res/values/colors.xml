@@ -1,14 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary_forest_green">#191918</color>
-    <color name="deep_green">#111110</color>
-    <color name="fresh_green">#8C7957</color>
-    <color name="soft_sage">#EAE8E2</color>
-    <color name="warm_background">#F6F5F1</color>
+    <!-- FoodBridge PRD v2.0 Exact Design System Tokens (§10) -->
+    <color name="warm_ivory">#F7F5EF</color>
+    <color name="forest_green">#244C3A</color>
+    <color name="sage">#A7B99E</color>
+    <color name="harvest">#E7B873</color>
+    <color name="charcoal">#252923</color>
+    <color name="divider">#D9DED6</color>
+
+    <!-- Supporting & Legacy Resource Aliases -->
+    <color name="primary_forest_green">#244C3A</color>
+    <color name="deep_green">#1A382B</color>
+    <color name="fresh_green">#3A6551</color>
+    <color name="soft_sage">#E6ECE2</color>
+    <color name="warm_background">#F7F5EF</color>
     <color name="pure_white">#FFFFFF</color>
-    <color name="primary_text">#191918</color>
-    <color name="secondary_text">#494842</color>
-    <color name="border_neutral">#E2E0D9</color>
-    <color name="urgent_amber">#8B6B37</color>
-    <color name="danger_red">#B91C1C</color>
+    <color name="primary_text">#252923</color>
+    <color name="secondary_text">#52584E</color>
+    <color name="border_neutral">#D9DED6</color>
+    <color name="urgent_amber">#7A5216</color>
+    <color name="danger_red">#A62828</color>
 </resources>

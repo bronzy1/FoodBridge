@@ -90,8 +90,8 @@ object FoodBridgeMotion {
 }
 
 /**
- * Tactile Apple-style press compression deferred directly to the graphics draw layer.
- * Zero recomposition or layout invalidation during press.
+ * Tactile, restrained press feedback deferred directly to the graphics draw layer.
+ * Respects reduced-motion preference with zero recomposition or layout invalidation during press.
  */
 fun Modifier.calmPressScale(
     interactionSource: MutableInteractionSource,

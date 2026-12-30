@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Core Brand & Notices (Malayalam starter localization) -->
+    <string name="app_name">FoodBridge</string>
+    <string name="tagline">മിച്ചഭക്ഷണം പങ്കിടാനും ഏകോപിപ്പിക്കാനും</string>
+    <string name="location_context">തിരുവനന്തപുരം, കേരളം</string>
+    <string name="simulated_notice">മാതൃക / സിമുലേറ്റ് ചെയ്ത വിവരങ്ങൾ — പ്രോട്ടോടൈപ്പ് പ്രദർശനത്തിന് മാത്രം.</string>
+    <string name="food_safety_notice_title">ഭക്ഷ്യസുരക്ഷാ അറിയിപ്പ്</string>
+    <string name="food_safety_notice_body">FoodBridge ഭക്ഷ്യസുരക്ഷ സാക്ഷ്യപ്പെടുത്തുന്നില്ല. കൈമാറ്റത്തിന് മുമ്പ് താപനില, പാക്കേജിംഗ്, സമയം എന്നിവ ദാതാവും സ്വീകർത്താവും പരിശോധിക്കേണ്ടതാണ്.</string>
+
+    <!-- Primary Bottom Navigation Tabs (PRD §10) -->
+    <string name="nav_home">ഹോം</string>
+    <string name="nav_discover">കണ്ടെത്തുക</string>
+    <string name="nav_activity">പ്രവർത്തനം</string>
+    <string name="nav_profile">പ്രൊഫൈൽ</string>
+
+    <!-- Dual Recipient Pathways (FR-10..FR-13) -->
+    <string name="pathway_organization">സ്ഥാപനം</string>
+    <string name="pathway_individual">വ്യക്തി</string>
+    <string name="pathway_both">രണ്ടും</string>
+
+    <!-- Listing & Delivery Lifecycle Statuses (FR-07) -->
+    <string name="status_draft">കരട്</string>
+    <string name="status_available">ലഭ്യമാണ്</string>
+    <string name="status_requested">ആവശ്യപ്പെട്ടു</string>
+    <string name="status_confirmed">സ്ഥിരീകരിച്ചു</string>
+    <string name="status_pickup_in_progress">ശേഖരണം പുരോഗമിക്കുന്നു</string>
+    <string name="status_delivered">കൈമാറി</string>
+    <string name="status_expired">കാലാവധി കഴിഞ്ഞു</string>
+    <string name="status_cancelled">റദ്ദാക്കി</string>
+    <string name="status_flagged">റിപ്പോർട്ട് ചെയ്തു</string>
+
+    <!-- Matching & Privacy Guardrails (FR-13, §9, §20) -->
+    <string name="match_title">നിർദ്ദേശിച്ച ചേർച്ച</string>
+    <string name="match_method_rules_based">നിയമാധിഷ്ഠിത ചേർച്ച</string>
+    <string name="privacy_banner_title">സ്വകാര്യത സംരക്ഷിതം</string>
+    <string name="privacy_banner_body">അഭ്യർത്ഥനയോ ദൗത്യമോ സ്ഥിരീകരിക്കുന്നത് വരെ കൃത്യമായ വിലാസവും ബന്ധപ്പെടാനുള്ള വിവരങ്ങളും മറച്ചുവെക്കും.</string>
+    <string name="offline_notice">ഓഫ്‌ലൈൻ മോഡ്: കാഷ് ചെയ്ത വായനാ-മാത്രം വിവരങ്ങൾ കാണിക്കുന്നു.</string>
+
+    <!-- Common Actions & States -->
+    <string name="action_confirm">സ്ഥിരീകരിക്കുക</string>
+    <string name="action_cancel">റദ്ദാക്കുക</string>
+    <string name="action_retry">വീണ്ടും ശ്രമിക്കുക</string>
+    <string name="action_dismiss">മറയ്ക്കുക</string>
+    <string name="action_back">തിരികെ പോകുക</string>
+    <string name="state_loading">ലോഡ് ചെയ്യുന്നു…</string>
+    <string name="state_error_title">വിവരങ്ങൾ ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല</string>
+</resources>
