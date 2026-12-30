@@ -82,19 +82,20 @@ class AdminViewModel(
     }
 
     fun reviewOrganization(verifId: String, approved: Boolean, notes: String) {
-        if (!approved && notes.trim().length < 3) {
-            _uiState.update { it.copy(errorMessage = "Provide reviewer notes when declining an organization.") }
+        val cleanNotes = notes.trim()
+        if (cleanNotes.length < 5) {
+            _uiState.update { it.copy(errorMessage = "A logged reason (min 5 chars) is required before approving or rejecting.") }
             return
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, actionMessage = null) }
-            when (val res = gateway.reviewOrg(verifId, approved, notes.ifBlank { "Verified by Admin" })) {
+            when (val res = gateway.reviewOrg(verifId, approved, cleanNotes)) {
                 is ApiResult.Success -> {
                     _uiState.update { state ->
                         state.copy(
                             isSubmitting = false,
                             orgQueue = state.orgQueue.filterNot { (it["verification_id"] ?: "") == verifId },
-                            actionMessage = if (approved) "Organization approved." else "Organization rejected."
+                            actionMessage = if (approved) "Organization approved (reason logged)." else "Organization rejected (reason logged)."
                         )
                     }
                     loadAll()
@@ -106,19 +107,20 @@ class AdminViewModel(
     }
 
     fun reviewVolunteer(profileId: String, approved: Boolean, notes: String) {
-        if (!approved && notes.trim().length < 3) {
-            _uiState.update { it.copy(errorMessage = "Provide reviewer notes when declining a volunteer.") }
+        val cleanNotes = notes.trim()
+        if (cleanNotes.length < 5) {
+            _uiState.update { it.copy(errorMessage = "A logged reason (min 5 chars) is required before verifying or declining.") }
             return
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, actionMessage = null) }
-            when (val res = gateway.reviewVolunteer(profileId, approved, notes.ifBlank { "ID verified by Admin" })) {
+            when (val res = gateway.reviewVolunteer(profileId, approved, cleanNotes)) {
                 is ApiResult.Success -> {
                     _uiState.update { state ->
                         state.copy(
                             isSubmitting = false,
                             volunteerQueue = state.volunteerQueue.filterNot { (it["profile_id"] ?: "") == profileId },
-                            actionMessage = if (approved) "Volunteer verified." else "Volunteer application declined."
+                            actionMessage = if (approved) "Volunteer verified (reason logged)." else "Volunteer application declined (reason logged)."
                         )
                     }
                     loadAll()
@@ -129,20 +131,32 @@ class AdminViewModel(
         }
     }
 
-    fun resolveSafetyFlag(flagId: String, notes: String) {
-        if (notes.trim().length < 5) {
-            _uiState.update { it.copy(errorMessage = "Resolution notes must describe corrective action (min 5 chars).") }
+    fun resolveSafetyFlag(flagId: String, notes: String, moderationAction: String = "RESOLVE") {
+        val cleanNotes = notes.trim()
+        if (cleanNotes.length < 5) {
+            _uiState.update { it.copy(errorMessage = "A logged moderation reason (min 5 chars) is required.") }
             return
+        }
+        val actionTag = moderationAction.uppercase()
+        val taggedNotes = when (actionTag) {
+            "HIDE" -> "[HIDE_LISTING] $cleanNotes"
+            "SUSPEND" -> "[SUSPEND_ACCOUNT] $cleanNotes"
+            else -> "[RESOLVE] $cleanNotes"
+        }
+        val statusMsg = when (actionTag) {
+            "HIDE" -> "Listing hidden and reason logged in audit trail."
+            "SUSPEND" -> "Account suspension recorded with reason in audit trail."
+            else -> "Safety incident resolved and reason logged in audit trail."
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, actionMessage = null) }
-            when (val res = gateway.resolveSafetyFlag(flagId, notes.trim())) {
+            when (val res = gateway.resolveSafetyFlag(flagId, taggedNotes)) {
                 is ApiResult.Success -> {
                     _uiState.update { state ->
                         state.copy(
                             isSubmitting = false,
                             safetyFlags = state.safetyFlags.filterNot { (it["id"] ?: it["flag_id"] ?: "") == flagId },
-                            actionMessage = "Safety incident resolved."
+                            actionMessage = statusMsg
                         )
                     }
                     loadAll()

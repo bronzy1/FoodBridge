@@ -146,6 +146,9 @@ data class RecipientUiState(
     val searchQuery: String = "",
     val filterVegOnly: Boolean = false,
     val filterUrgentOnly: Boolean = false,
+    val filterFoodType: String = "ALL", // ALL, COOKED_MEALS, BAKERY, PACKAGED_DRY
+    val filterPathway: String = "ALL", // ALL, ORGANIZATION, INDIVIDUAL, BOTH
+    val filterDeadlineHours: Int? = null, // null = Any, 2 = <2h, 6 = <6h
     val claimsError: String? = null,
     val offersError: String? = null,
     val claimError: String? = null,
@@ -169,7 +172,21 @@ data class RecipientUiState(
             val matchesVeg = !filterVegOnly || offer.donation.vegNonVeg.equals("VEG", ignoreCase = true)
             val hoursLeft = TimeUtils.hoursRemainingFromNow(offer.donation.consumeByTimestamp)
             val matchesUrgent = !filterUrgentOnly || hoursLeft < 2.0
-            matchesSearch && matchesVeg && matchesUrgent
+            val matchesDeadline = filterDeadlineHours == null || hoursLeft <= filterDeadlineHours.toDouble()
+            val matchesFoodType = filterFoodType == "ALL" ||
+                offer.donation.foodCategory.equals(filterFoodType, ignoreCase = true) ||
+                (filterFoodType == "BAKERY" && offer.donation.foodCategory.contains("BAKERY", ignoreCase = true)) ||
+                (filterFoodType == "PACKAGED_DRY" && offer.donation.foodSourceType.equals("PACKAGED_UNOPENED", ignoreCase = true))
+            val pathwayTag = when {
+                offer.donation.additionalNotes?.contains("[Pathway: INDIVIDUAL]", ignoreCase = true) == true -> "INDIVIDUAL"
+                offer.donation.additionalNotes?.contains("[Pathway: ORGANIZATION]", ignoreCase = true) == true -> "ORGANIZATION"
+                else -> "BOTH"
+            }
+            val matchesPathway = filterPathway == "ALL" ||
+                filterPathway == "BOTH" ||
+                pathwayTag == "BOTH" ||
+                pathwayTag == filterPathway
+            matchesSearch && matchesVeg && matchesUrgent && matchesDeadline && matchesFoodType && matchesPathway
         }
 }
 
@@ -279,6 +296,18 @@ class RecipientViewModel(
 
     fun toggleUrgentFilter() {
         _uiState.update { it.copy(filterUrgentOnly = !it.filterUrgentOnly) }
+    }
+
+    fun setFoodTypeFilter(foodType: String) {
+        _uiState.update { it.copy(filterFoodType = foodType.uppercase()) }
+    }
+
+    fun setPathwayFilter(pathway: String) {
+        _uiState.update { it.copy(filterPathway = pathway.uppercase()) }
+    }
+
+    fun setDeadlineFilter(hours: Int?) {
+        _uiState.update { it.copy(filterDeadlineHours = hours) }
     }
 
     fun loadOfferDetail(donationId: String) {

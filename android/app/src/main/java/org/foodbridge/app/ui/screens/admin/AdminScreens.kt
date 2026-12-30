@@ -17,12 +17,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.foodbridge.app.core.network.RetrofitClient
-import org.foodbridge.app.core.theme.*
+import org.foodbridge.app.core.util.TimeUtils
 import org.foodbridge.app.ui.components.*
 
 // ==========================================
@@ -83,6 +85,35 @@ fun AdminDashboardScreen(
                 }
 
                 item {
+                    val isDemo = RetrofitClient.sessionManager.currentSession?.isDemoOffline == true
+                    if (isDemo) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Science,
+                                    contentDescription = "Sample data",
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Sample / Simulated Data — manual review queue demo only; no live background checks or statutory certification.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item {
                     val pendingVerifyCount = uiState.orgQueue.size + uiState.volunteerQueue.size
                     val openFlagsCount = uiState.safetyFlags.count { (it["is_resolved"] as? Boolean) != true }
                     EditorialWelcomeHero(
@@ -124,10 +155,10 @@ fun AdminDashboardScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Verified Network Capacity", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            DetailRow("Direct Volunteer Channel", "${summary.directVolunteer.allocatedQuantity.toInt()} alloc • ${summary.directVolunteer.confirmedQuantity.toInt()} confirmed")
-                            DetailRow("NGO Distribution Channel", "${summary.ngoDistribution.allocatedQuantity.toInt()} alloc • ${summary.ngoDistribution.confirmedQuantity.toInt()} confirmed")
-                            DetailRow("Verified Volunteers", "${summary.verifiedVolunteersCount} active (${summary.pendingVolunteersCount} pending)")
-                            DetailRow("Verified Recipient NGOs", "${summary.verifiedNgosCount} active (${summary.pendingNgosCount} pending)")
+                            DetailRow("Direct Volunteer Channel", "${summary.directVolunteer.allocatedQuantity.toInt()} alloc • ${summary.directVolunteer.confirmedQuantity.toInt()} delivered")
+                            DetailRow("Organization / NGO Channel", "${summary.ngoDistribution.allocatedQuantity.toInt()} alloc • ${summary.ngoDistribution.confirmedQuantity.toInt()} delivered")
+                            DetailRow("Approved Volunteers", "${summary.verifiedVolunteersCount} active (${summary.pendingVolunteersCount} pending)")
+                            DetailRow("Approved Organizations", "${summary.verifiedNgosCount} active (${summary.pendingNgosCount} pending)")
                         }
                     }
                 }
@@ -239,7 +270,8 @@ fun OrgVerificationQueueScreen(
     val uiState by adminViewModel.uiState.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Organizations, 1: Volunteers
     var reviewTarget by remember { mutableStateOf<Triple<Boolean, String, String>?>(null) } // isVolunteer, id, label
-    var reviewerNotes by remember { mutableStateOf("Documents verified and approved.") }
+    var reviewerNotes by remember { mutableStateOf("") }
+    var reviewDecisionApprove by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         adminViewModel.loadAll()
@@ -250,6 +282,7 @@ fun OrgVerificationQueueScreen(
         topBar = {
             FoodBridgeTopBar(
                 title = "Verification Queue",
+                subtitle = "Manual review • Logged reason required",
                 canNavigateBack = true,
                 onNavigateBack = onNavigateBack,
                 showRoleSwitcher = false
@@ -263,6 +296,21 @@ fun OrgVerificationQueueScreen(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Every approve or reject decision requires a logged reason (FR-24). Verification reflects manual document review only — not automated background screening.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+
             uiState.errorMessage?.let { err ->
                 item { Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
@@ -284,7 +332,7 @@ fun OrgVerificationQueueScreen(
                         StateEmptyView(
                             icon = Icons.Outlined.VerifiedUser,
                             title = "All Organizations Reviewed",
-                            message = "No pending donor or NGO verification requests."
+                            message = "No pending donor or organization verification requests."
                         )
                     }
                 } else {
@@ -306,12 +354,21 @@ fun OrgVerificationQueueScreen(
                                 DetailRow("Document", itemMap["document_type"]?.toString() ?: "Registration")
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
                                     OutlinedButton(
-                                        onClick = { reviewTarget = Triple(false, verifId, orgName) },
+                                        onClick = {
+                                            reviewDecisionApprove = false
+                                            reviewerNotes = ""
+                                            reviewTarget = Triple(false, verifId, orgName)
+                                        },
                                         modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) { Text("Review & Decide") }
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                    ) { Text("Reject") }
                                     Button(
-                                        onClick = { adminViewModel.reviewOrganization(verifId, true, "FSSAI / Darpan verified") },
+                                        onClick = {
+                                            reviewDecisionApprove = true
+                                            reviewerNotes = ""
+                                            reviewTarget = Triple(false, verifId, orgName)
+                                        },
                                         enabled = !uiState.isSubmitting,
                                         modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                                         shape = RoundedCornerShape(12.dp)
@@ -349,16 +406,25 @@ fun OrgVerificationQueueScreen(
                                 DetailRow("Document", "${volMap["id_document_type"]}: ${volMap["id_document_url"] ?: "On file"}")
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
                                     OutlinedButton(
-                                        onClick = { reviewTarget = Triple(true, profileId, name) },
+                                        onClick = {
+                                            reviewDecisionApprove = false
+                                            reviewerNotes = ""
+                                            reviewTarget = Triple(true, profileId, name)
+                                        },
                                         modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) { Text("Decline / Notes") }
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                    ) { Text("Reject") }
                                     Button(
-                                        onClick = { adminViewModel.reviewVolunteer(profileId, true, "Volunteer ID verified") },
+                                        onClick = {
+                                            reviewDecisionApprove = true
+                                            reviewerNotes = ""
+                                            reviewTarget = Triple(true, profileId, name)
+                                        },
                                         enabled = !uiState.isSubmitting,
                                         modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                                         shape = RoundedCornerShape(12.dp)
-                                    ) { Text("Verify") }
+                                    ) { Text("Approve") }
                                 }
                             }
                         }
@@ -369,44 +435,92 @@ fun OrgVerificationQueueScreen(
     }
 
     reviewTarget?.let { (isVol, targetId, label) ->
+        val quickReasons = if (reviewDecisionApprove) {
+            if (isVol) listOf("ID document legible and matched", "Vehicle & capacity details confirmed")
+            else listOf("Registration document reviewed", "FSSAI / Darpan number checked manually")
+        } else {
+            listOf("Document unreadable or expired", "Insufficient verification details")
+        }
+        val canSubmit = reviewerNotes.trim().length >= 5
         AlertDialog(
             onDismissRequest = { reviewTarget = null },
-            title = { Text("Review: $label", fontWeight = FontWeight.Bold) },
-            text = {
-                OutlinedTextField(
-                    value = reviewerNotes,
-                    onValueChange = { reviewerNotes = it },
-                    label = { Text("Reviewer Notes (required if rejecting)") },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
+            title = {
+                Text(
+                    text = "${if (reviewDecisionApprove) "Approve" else "Reject"}: $label",
+                    fontWeight = FontWeight.Bold
                 )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Decision cannot be submitted without a logged reason (recorded in the audit trail).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = reviewDecisionApprove,
+                            onClick = { reviewDecisionApprove = true },
+                            label = { Text("Approve") },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        )
+                        FilterChip(
+                            selected = !reviewDecisionApprove,
+                            onClick = { reviewDecisionApprove = false },
+                            label = { Text("Reject") },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        )
+                    }
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        quickReasons.forEach { preset ->
+                            SuggestionChip(
+                                onClick = { reviewerNotes = preset },
+                                label = { Text(preset, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = reviewerNotes,
+                        onValueChange = { reviewerNotes = it },
+                        label = { Text("Logged Reason (required, min 5 chars)") },
+                        placeholder = { Text("Explain what was checked and why...") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        if (isVol) adminViewModel.reviewVolunteer(targetId, true, reviewerNotes)
-                        else adminViewModel.reviewOrganization(targetId, true, reviewerNotes)
+                        if (isVol) adminViewModel.reviewVolunteer(targetId, reviewDecisionApprove, reviewerNotes)
+                        else adminViewModel.reviewOrganization(targetId, reviewDecisionApprove, reviewerNotes)
                         reviewTarget = null
                     },
+                    enabled = canSubmit && !uiState.isSubmitting,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (reviewDecisionApprove) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    ),
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                ) { Text("Approve") }
+                ) {
+                    Text(if (reviewDecisionApprove) "Log & Approve" else "Log & Reject")
+                }
             },
             dismissButton = {
                 TextButton(
-                    onClick = {
-                        if (isVol) adminViewModel.reviewVolunteer(targetId, false, reviewerNotes)
-                        else adminViewModel.reviewOrganization(targetId, false, reviewerNotes)
-                        reviewTarget = null
-                    },
+                    onClick = { reviewTarget = null },
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                ) { Text("Reject", color = MaterialTheme.colorScheme.error) }
+                ) { Text("Cancel") }
             }
         )
     }
 }
 
 // ==========================================
-// 26. SAFETY FLAG INVESTIGATION
+// 26. SAFETY & MODERATION QUEUE (FR-24)
 // ==========================================
 @Composable
 fun SafetyFlagReviewScreen(
@@ -415,8 +529,9 @@ fun SafetyFlagReviewScreen(
 ) {
     val uiState by adminViewModel.uiState.collectAsState()
     var filterMode by remember { mutableIntStateOf(0) } // 0: Open, 1: Resolved, 2: All
-    var flagToResolve by remember { mutableStateOf<String?>(null) }
-    var resolutionNotes by remember { mutableStateOf("Verified temperature holding log & closed incident.") }
+    var flagToModerate by remember { mutableStateOf<Pair<String, String>?>(null) } // flagId, initialAction
+    var moderationAction by remember { mutableStateOf("RESOLVE") }
+    var resolutionNotes by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) { adminViewModel.loadAll() }
 
@@ -435,7 +550,8 @@ fun SafetyFlagReviewScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             FoodBridgeTopBar(
-                title = "Safety Incidents",
+                title = "Safety & Moderation",
+                subtitle = "Logged reason required (FR-24)",
                 canNavigateBack = true,
                 onNavigateBack = onNavigateBack,
                 showRoleSwitcher = false
@@ -469,7 +585,7 @@ fun SafetyFlagReviewScreen(
                     StateEmptyView(
                         icon = Icons.Outlined.Shield,
                         title = "No Safety Flags Here",
-                        message = "All reported food quality or temperature concerns are clear."
+                        message = "All reported food quality, privacy, or conduct concerns are clear."
                     )
                 }
             } else {
@@ -484,8 +600,12 @@ fun SafetyFlagReviewScreen(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
                                     text = (flag["flag_type"] ?: "SAFETY_FLAG").toString().replace('_', ' '),
                                     style = MaterialTheme.typography.titleSmall,
@@ -499,10 +619,39 @@ fun SafetyFlagReviewScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (!isResolved) {
-                                EditorialPillButton(
-                                    text = "Resolve Incident",
-                                    onClick = { flagToResolve = flagId }
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            moderationAction = "HIDE"
+                                            resolutionNotes = ""
+                                            flagToModerate = flagId to "HIDE"
+                                        },
+                                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) { Text("Hide", fontSize = 12.sp) }
+                                    OutlinedButton(
+                                        onClick = {
+                                            moderationAction = "SUSPEND"
+                                            resolutionNotes = ""
+                                            flagToModerate = flagId to "SUSPEND"
+                                        },
+                                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                    ) { Text("Suspend", fontSize = 12.sp) }
+                                    Button(
+                                        onClick = {
+                                            moderationAction = "RESOLVE"
+                                            resolutionNotes = ""
+                                            flagToModerate = flagId to "RESOLVE"
+                                        },
+                                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) { Text("Resolve", fontSize = 12.sp) }
+                                }
                             }
                         }
                     }
@@ -511,26 +660,62 @@ fun SafetyFlagReviewScreen(
         }
     }
 
-    flagToResolve?.let { fId ->
+    flagToModerate?.let { (fId, _) ->
+        val actionTitle = when (moderationAction) {
+            "HIDE" -> "Hide Listing"
+            "SUSPEND" -> "Suspend Account"
+            else -> "Resolve Incident"
+        }
+        val canSubmit = resolutionNotes.trim().length >= 5
         AlertDialog(
-            onDismissRequest = { flagToResolve = null },
-            title = { Text("Resolve Safety Flag", fontWeight = FontWeight.Bold) },
+            onDismissRequest = { flagToModerate = null },
+            title = { Text(actionTitle, fontWeight = FontWeight.Bold) },
             text = {
-                OutlinedTextField(
-                    value = resolutionNotes,
-                    onValueChange = { resolutionNotes = it },
-                    label = { Text("Corrective Action Notes") },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Select moderation action and record a mandatory audit reason (FR-24).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("HIDE" to "Hide", "SUSPEND" to "Suspend", "RESOLVE" to "Resolve").forEach { (code, label) ->
+                            FilterChip(
+                                selected = moderationAction == code,
+                                onClick = { moderationAction = code },
+                                label = { Text(label, fontSize = 11.5.sp) },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = resolutionNotes,
+                        onValueChange = { resolutionNotes = it },
+                        label = { Text("Logged Reason (required, min 5 chars)") },
+                        placeholder = { Text("Describe findings and corrective action taken...") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             },
             confirmButton = {
-                Button(onClick = {
-                    adminViewModel.resolveSafetyFlag(fId, resolutionNotes)
-                    flagToResolve = null
-                }) { Text("Confirm Resolve") }
+                Button(
+                    onClick = {
+                        adminViewModel.resolveSafetyFlag(fId, resolutionNotes, moderationAction)
+                        flagToModerate = null
+                    },
+                    enabled = canSubmit && !uiState.isSubmitting,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (moderationAction == "SUSPEND") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    ),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) { Text("Log & $actionTitle") }
             },
-            dismissButton = { TextButton(onClick = { flagToResolve = null }) { Text("Cancel") } }
+            dismissButton = {
+                TextButton(
+                    onClick = { flagToModerate = null },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) { Text("Cancel") }
+            }
         )
     }
 }
@@ -545,12 +730,22 @@ fun AuditLogScreen(
 ) {
     val uiState by adminViewModel.uiState.collectAsState()
     var query by remember { mutableStateOf("") }
+    var categoryFilter by remember { mutableIntStateOf(0) } // 0: All, 1: Verify, 2: Safety, 3: Moderation
 
     LaunchedEffect(Unit) { adminViewModel.loadAll() }
 
-    val filtered = remember(uiState.auditLogs, query) {
-        uiState.auditLogs.filter {
-            query.isBlank() || it.values.any { v -> v.toString().contains(query, ignoreCase = true) }
+    val filtered = remember(uiState.auditLogs, query, categoryFilter) {
+        uiState.auditLogs.filter { entry ->
+            val actionText = (entry["action"] ?: "").toString()
+            val detailText = (entry["details"] ?: "").toString()
+            val matchesQuery = query.isBlank() || entry.values.any { v -> v.toString().contains(query, ignoreCase = true) }
+            val matchesCat = when (categoryFilter) {
+                1 -> actionText.contains("VERIF", ignoreCase = true) || actionText.contains("APPROV", ignoreCase = true) || actionText.contains("REJECT", ignoreCase = true)
+                2 -> actionText.contains("SAFETY", ignoreCase = true) || actionText.contains("FLAG", ignoreCase = true)
+                3 -> actionText.contains("HIDE", ignoreCase = true) || actionText.contains("SUSPEND", ignoreCase = true) || detailText.contains("[HIDE", ignoreCase = true) || detailText.contains("[SUSPEND", ignoreCase = true)
+                else -> true
+            }
+            matchesQuery && matchesCat
         }
     }
 
@@ -559,6 +754,7 @@ fun AuditLogScreen(
         topBar = {
             FoodBridgeTopBar(
                 title = "Audit Trail",
+                subtitle = "Immutable action & reason log",
                 canNavigateBack = true,
                 onNavigateBack = onNavigateBack,
                 showRoleSwitcher = false
@@ -576,11 +772,18 @@ fun AuditLogScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Filter audit events...") },
+                    placeholder = { Text("Search action, actor, or reason...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
+                )
+            }
+            item {
+                EditorialSegmentedTabs(
+                    options = listOf("All", "Verify", "Safety", "Moderation"),
+                    selectedIndex = categoryFilter,
+                    onSelect = { categoryFilter = it }
                 )
             }
             if (filtered.isEmpty()) {
@@ -588,11 +791,15 @@ fun AuditLogScreen(
                     StateEmptyView(
                         icon = Icons.Outlined.History,
                         title = "No Matching Audit Events",
-                        message = "State transitions and administrative verifications appear here."
+                        message = "State transitions, verification reasons, and moderation actions appear here."
                     )
                 }
             } else {
                 items(filtered, key = { (it["id"] ?: it.hashCode()).toString() }) { entry ->
+                    val action = (entry["action"] ?: "AUDIT_EVENT").toString()
+                    val reason = (entry["reason"] ?: entry["details"] ?: entry["notes"] ?: "").toString()
+                    val resource = (entry["resource_type"] ?: "").toString()
+                    val timestamp = entry["timestamp"]?.toString().orEmpty()
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
                         shape = RoundedCornerShape(12.dp),
@@ -601,20 +808,52 @@ fun AuditLogScreen(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = (entry["action"] ?: "AUDIT_EVENT").toString(),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = (entry["details"] ?: entry["resource_type"] ?: "").toString(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            entry["timestamp"]?.toString()?.let { ts ->
-                                Text(ts.take(19).replace("T", " "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = action.replace('_', ' '),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                                if (timestamp.isNotBlank()) {
+                                    Text(
+                                        text = TimeUtils.formatShortDisplay(timestamp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            if (resource.isNotBlank()) {
+                                Text(
+                                    text = "Target: ${resource.replace('_', ' ')}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (reason.isNotBlank()) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "Logged reason: $reason",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }

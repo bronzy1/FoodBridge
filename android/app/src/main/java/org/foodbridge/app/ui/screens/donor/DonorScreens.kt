@@ -54,6 +54,19 @@ import java.io.File
 // ==========================================
 // 7. DONOR HOME DASHBOARD
 // ==========================================
+private fun extractPathwayFromNotes(notes: String?): String = when {
+    notes.isNullOrBlank() -> "BOTH"
+    notes.contains("[Pathway: INDIVIDUAL]", ignoreCase = true) -> "INDIVIDUAL"
+    notes.contains("[Pathway: ORGANIZATION]", ignoreCase = true) -> "ORGANIZATION"
+    else -> "BOTH"
+}
+
+private fun pathwayDisplayLabel(code: String): String = when (code.uppercase()) {
+    "ORGANIZATION" -> "Organizations"
+    "INDIVIDUAL" -> "Individuals"
+    else -> "Both (Org + Individual)"
+}
+
 @Composable
 fun DonorHomeScreen(
     donorViewModel: DonorViewModel = viewModel(),
@@ -135,6 +148,35 @@ fun DonorHomeScreen(
                                 message = "Offline mode: showing cached listings.",
                                 onRetry = { donorViewModel.loadDashboard(isRefresh = true) }
                             )
+                        }
+                    }
+
+                    item {
+                        val isDemo = RetrofitClient.sessionManager.currentSession?.isDemoOffline == true
+                        if (isDemo) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Science,
+                                        contentDescription = "Sample data",
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Sample / Simulated Data — demo listings only.",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -319,7 +361,8 @@ fun DonorHomeScreen(
                         donorViewModel.cancelDonation(don.id, cancelReason)
                         donationToCancel = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = DangerRed)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text("Confirm Cancellation")
                 }
@@ -367,7 +410,10 @@ private fun DonorDonationCard(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(if (donation.vegNonVeg == "VEG") SuccessGreen else DangerRed)
+                        .background(
+                            if (donation.vegNonVeg == "VEG") MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.error
+                        )
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
@@ -438,7 +484,19 @@ private fun DonorDonationCard(
                             text = donation.foodSourceDisplayLabel(),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        )
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            text = pathwayDisplayLabel(extractPathwayFromNotes(donation.additionalNotes)),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                         )
                     }
@@ -476,9 +534,10 @@ private fun DonorDonationCard(
                     if (donation.state == "AVAILABLE" || donation.state == "PARTIALLY_CLAIMED") {
                         TextButton(
                             onClick = onCancel,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         ) {
-                            Text("Cancel", color = DangerRed, fontSize = 12.sp)
+                            Text("Cancel", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                     }
@@ -496,7 +555,7 @@ private fun DonorDonationCard(
 }
 
 // ==========================================
-// 8. CREATE DONATION PHOTO & AI CAPTURE
+// 8. CREATE DONATION PHOTO & DRAFT HELPER
 // ==========================================
 enum class CameraCaptureMode {
     PERMISSION_REQUIRED,
@@ -604,12 +663,12 @@ fun CreateDonationCameraScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
-                text = "Food Capture & AI Extraction",
+                text = "Listing Draft Helper",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Capture a live photo of the food container, pick from gallery, or choose a Kerala menu sample.",
+                text = "Attach a photo of the food container or pick a menu template to pre-fill your human-verified donation form.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -622,7 +681,7 @@ fun CreateDonationCameraScreen(
                     .fillMaxWidth()
                     .height(240.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(DarkCanvas),
+                    .background(MaterialTheme.colorScheme.inverseSurface),
                 contentAlignment = Alignment.Center
             ) {
                 when (captureMode) {
@@ -663,7 +722,7 @@ fun CreateDonationCameraScreen(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
-                                .background(Color.Black.copy(alpha = 0.45f))
+                                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f))
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
                             Row(
@@ -672,8 +731,8 @@ fun CreateDonationCameraScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "CameraX Active",
-                                    color = SurfacePureWhite,
+                                    text = "Camera Active",
+                                    color = MaterialTheme.colorScheme.inverseOnSurface,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -753,20 +812,20 @@ fun CreateDonationCameraScreen(
                                 modifier = Modifier
                                     .size(52.dp)
                                     .clip(CircleShape)
-                                    .background(SurfacePureWhite.copy(alpha = 0.15f)),
+                                    .background(MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.15f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.CameraAlt,
                                     contentDescription = "Camera access",
-                                    tint = SurfacePureWhite,
+                                    tint = MaterialTheme.colorScheme.inverseOnSurface,
                                     modifier = Modifier.size(28.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = cameraError ?: "Camera permission lets you snap surplus trays directly.",
-                                color = SurfacePureWhite,
+                                color = MaterialTheme.colorScheme.inverseOnSurface,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -787,7 +846,7 @@ fun CreateDonationCameraScreen(
                                 }
                                 OutlinedButton(
                                     onClick = { galleryLauncher.launch("image/*") },
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = SurfacePureWhite),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.inverseOnSurface),
                                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                 ) {
                                     Text("Pick Photo", fontSize = 12.sp)
@@ -894,16 +953,16 @@ fun CreateDonationCameraScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                Icon(Icons.Default.EditNote, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Analyze with AI Food Extractor", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Pre-fill Human-Verified Form", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         }
     }
 }
 
 // ==========================================
-// 9. AI DRAFT ANALYSIS SCREEN
+// 9. LISTING DRAFT HELPER REVIEW SCREEN
 // ==========================================
 @Composable
 fun AIDraftAnalysisScreen(
@@ -923,7 +982,8 @@ fun AIDraftAnalysisScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             FoodBridgeTopBar(
-                title = "AI Food Extraction",
+                title = "Listing Draft Helper",
+                subtitle = "Human-Verified Form",
                 canNavigateBack = true,
                 onNavigateBack = onNavigateBack
             )
@@ -941,22 +1001,22 @@ fun AIDraftAnalysisScreen(
                     message = if (uiState.isUploadingPhoto) {
                         "Uploading food photo securely..."
                     } else {
-                        "Analyzing photo & notes via FoodBridge AI..."
+                        "Preparing editable draft fields from your notes..."
                     }
                 )
             } else if (uiState.aiError != null) {
                 StateErrorView(
-                    title = "AI Extraction Unavailable",
-                    message = uiState.aiError ?: "Unable to reach AI extraction service.",
+                    title = "Draft Helper Unavailable",
+                    message = uiState.aiError ?: "Unable to prepare draft suggestions automatically.",
                     onRetry = { donorViewModel.analyzePhotoDraft(photoUrl, notesHint) }
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedButton(
                     onClick = { donorViewModel.applyOfflineAiFallback(notesHint) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Use Local Heuristic Draft Instead")
+                    Text("Continue with Manual Draft Template")
                 }
             } else uiState.aiExtraction?.let { ext ->
                 val activePhotoUrl = uiState.resolvedPhotoUrl?.takeIf { it.isNotBlank() } ?: photoUrl
@@ -1005,11 +1065,8 @@ fun AIDraftAnalysisScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                // Advisory Banner
-                val sourceLabel = when (ext.extractionSource.uppercase()) {
-                    "GEMINI_VISION_ASSISTED" -> "Gemini Vision Assisted"
-                    else -> "Local Food Detector"
-                }
+                // Honest Draft Helper Advisory Banner (§20 — never claim predictive AI)
+                val sourceLabel = "Template Helper"
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -1025,10 +1082,10 @@ fun AIDraftAnalysisScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Default.EditNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "AI Draft Parameters Extracted",
+                                    text = "Draft Form Pre-Filled (Human Verification Required)",
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
@@ -1048,7 +1105,7 @@ fun AIDraftAnalysisScreen(
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = ext.disclaimer,
+                            text = "This helper only suggests editable form values from your notes. It does not predict food safety, freshness, or shelf life. You must verify every field and complete the safety checklist before publishing.",
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 16.sp
@@ -1118,6 +1175,7 @@ fun ConfirmDraftScreen(
         mutableDoubleStateOf(if (isIndividual) 76.9602 else 76.9522)
     }
     var donorDropoffPossible by remember { mutableStateOf(isIndividual) }
+    var recipientPathway by remember { mutableStateOf("BOTH") } // FR-10: ORGANIZATION, INDIVIDUAL, BOTH
 
     val allergensList = listOf("DAIRY", "NUTS", "GLUTEN", "SOY", "SEAFOOD", "EGGS")
     val selectedAllergens = remember { mutableStateListOf("DAIRY", "NUTS") }
@@ -1156,9 +1214,9 @@ fun ConfirmDraftScreen(
             )
             Text(
                 text = if (isIndividual)
-                    "Simple home food sharing — AI assists entry only; please confirm your food is fresh and safely packed."
+                    "Simple home food sharing — human-verified form. Confirm your food is fresh, safely packed, and who may receive it."
                 else
-                    "Review all parameters. As donor, you legally confirm safe holding standards.",
+                    "Human-verified form. Review all fields, recipient pathway, and safety checks before publishing.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1280,7 +1338,7 @@ fun ConfirmDraftScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Veg / Non-Veg Chips
+            // Dietary Classification
             Text("Dietary Classification", style = MaterialTheme.typography.labelMedium)
             Spacer(modifier = Modifier.height(6.dp))
             Row {
@@ -1289,8 +1347,9 @@ fun ConfirmDraftScreen(
                     onClick = { vegNonVeg = "VEG" },
                     label = { Text("Vegetarian (Veg)") },
                     leadingIcon = {
-                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(SuccessGreen))
-                    }
+                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 FilterChip(
@@ -1298,9 +1357,68 @@ fun ConfirmDraftScreen(
                     onClick = { vegNonVeg = "NON_VEG" },
                     label = { Text("Non-Vegetarian") },
                     leadingIcon = {
-                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(DangerRed))
-                    }
+                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.error))
+                    },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // FR-10 Recipient Pathway Selector (Organization / Individual / Both)
+            Text(
+                text = "Recipient Pathway (FR-10)",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
+            )
+            Text(
+                text = "Choose who can request this donation.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            EditorialSegmentedTabs(
+                options = listOf("Organization", "Individual", "Both"),
+                selectedIndex = when (recipientPathway) {
+                    "ORGANIZATION" -> 0
+                    "INDIVIDUAL" -> 1
+                    else -> 2
+                },
+                onSelect = { idx ->
+                    recipientPathway = when (idx) {
+                        0 -> "ORGANIZATION"
+                        1 -> "INDIVIDUAL"
+                        else -> "BOTH"
+                    }
+                }
+            )
+            if (recipientPathway == "INDIVIDUAL" || recipientPathway == "BOTH") {
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Lock,
+                            contentDescription = "Individual recipient privacy notice",
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Individual privacy: there is no public directory of individuals. Exact recipient identity, phone, and address stay hidden until a claim/task is authorized for handoff.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -1495,8 +1613,14 @@ fun ConfirmDraftScreen(
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
-                        text = "Mandatory Food Safety Declaration",
+                        text = "Mandatory Pre-Publish Safety Checklist (FR-21)",
                         fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "FoodBridge coordinates listings and handoffs; it does not inspect, test, or certify food safety.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -1578,7 +1702,7 @@ fun ConfirmDraftScreen(
                         consumeByHours = hoursToConsume,
                         humanChecklistConfirmed = humanChecklistConfirmed,
                         safetyGuidelinesConfirmed = safetyGuidelinesConfirmed,
-                        notes = extraction.advisoryNotes,
+                        notes = "[Pathway: $recipientPathway] ${extraction.advisoryNotes}",
                         photoUrls = photoList,
                         foodSourceType = foodSourceType,
                         isUnopenedPackaged = if (foodSourceType == "PACKAGED_UNOPENED") isUnopenedPackaged else null,
@@ -1769,6 +1893,7 @@ fun DonationDetailScreen(
                 Text("Safety & Logistics Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(8.dp))
                 DetailRow("Food Source", donation.foodSourceDisplayLabel())
+                DetailRow("Recipient Pathway", pathwayDisplayLabel(extractPathwayFromNotes(donation.additionalNotes)))
                 if (donation.foodSourceType == "PACKAGED_UNOPENED") {
                     DetailRow("Original Seal", if (donation.isUnopenedPackaged == true) "Verified Unopened" else "Not confirmed")
                 }
@@ -1956,8 +2081,8 @@ fun DonationDetailScreen(
                         onClick = { showCancelDialog = true },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed),
+                            .defaultMinSize(minHeight = 48.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -2006,7 +2131,8 @@ fun DonationDetailScreen(
                         donorViewModel.cancelDonation(donation.id, cancelReason)
                         showCancelDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = DangerRed)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
                     Text("Confirm Cancellation")
                 }

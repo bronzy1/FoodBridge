@@ -45,8 +45,8 @@ interface DonorGateway {
         isUnopenedPackaged: Boolean? = null,
         packageExpiryDays: Int? = null,
         donorDropoffPossible: Boolean = false,
-        latitude: Double = 9.9816,
-        longitude: Double = 76.2798
+        latitude: Double = 8.5022,
+        longitude: Double = 76.9522
     ): ApiResult<DonationDto>
     fun cachedDonations(): List<DonationDto>
     fun cachedImpact(): ImpactMetricsDto
@@ -399,8 +399,8 @@ class DonorViewModel(
         isUnopenedPackaged: Boolean? = null,
         packageExpiryDays: Int? = null,
         donorDropoffPossible: Boolean = false,
-        latitude: Double = 9.9816,
-        longitude: Double = 76.2798
+        latitude: Double = 8.5022,
+        longitude: Double = 76.9522
     ) {
         val qty = portionsText.trim().toDoubleOrNull()
         val normalizedSource = foodSourceType.trim().uppercase()

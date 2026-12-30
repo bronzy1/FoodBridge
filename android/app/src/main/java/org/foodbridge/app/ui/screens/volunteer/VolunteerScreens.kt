@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.foodbridge.app.core.location.GeocoderService
 import org.foodbridge.app.core.network.RetrofitClient
-import org.foodbridge.app.core.theme.*
 import org.foodbridge.app.core.util.TimeUtils
 import org.foodbridge.app.data.models.VolunteerRankedOfferDto
 import org.foodbridge.app.data.models.VolunteerTaskDto
@@ -113,6 +112,35 @@ fun VolunteerTaskFeedScreen(
                             message = "Offline mode: showing cached route assignments.",
                             onRetry = { volunteerViewModel.loadDashboard() }
                         )
+                    }
+                }
+
+                item {
+                    val isDemo = RetrofitClient.sessionManager.currentSession?.isDemoOffline == true
+                    if (isDemo) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Science,
+                                    contentDescription = "Sample data",
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Sample / Simulated Data — demo assignments only.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -416,7 +444,7 @@ private fun VolunteerDirectOfferCard(
             ) {
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(8.dp)) {
                     Text(
-                        text = "Score ${(offer.score * 100).toInt()}% • ${offer.distanceKm} km",
+                        text = "Rules match ${(offer.score * 100).toInt()}% • ${offer.distanceKm} km",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -544,6 +572,12 @@ fun VolunteerAssignmentDetailScreen(
         mutableStateOf(uiState.recipientGroups.firstOrNull()?.id ?: "")
     }
     var batchNotes by remember { mutableStateOf("") }
+    var confirmerType by remember { mutableStateOf("RECIPIENT") } // "RECIPIENT" or "TRUSTED_VERIFIER"
+    var confirmerName by remember { mutableStateOf("") }
+    var showIssueDialog by remember { mutableStateOf(false) }
+    var issueAction by remember { mutableStateOf("FAILED_ESCALATE") }
+    var issueReason by remember { mutableStateOf("Recipient unreachable at dropoff") }
+    var issueNotes by remember { mutableStateOf("") }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -611,9 +645,58 @@ fun VolunteerAssignmentDetailScreen(
 
                 item {
                     MilestoneStepper(
-                        steps = listOf("Assigned", "Collected", "In Transit", "Delivered"),
-                        completedCount = activeStep + 1
+                        steps = listOf("Assigned", "Accepted", "Picked Up", if (task.status == "FAILED") "Failed" else "Delivered"),
+                        completedCount = when (task.status) {
+                            "AVAILABLE" -> 1
+                            "PICKUP_SCHEDULED", "ACCEPTED" -> 2
+                            "COLLECTED", "IN_TRANSIT" -> 3
+                            else -> 4
+                        }
                     )
+                }
+
+                // Task-Scoped Restricted Recipient Details Notice (FR-13)
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        border = CardDefaults.outlinedCardBorder().copy(
+                            brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = "Restricted task-scoped access",
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Task-Scoped Recipient Access",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Text(
+                                    text = "Dropoff details are restricted to this active assignment only. Exact individual contact/address details are hidden once the task completes or is reassigned. No public directory exists.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    lineHeight = 16.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Timestamped Status Timeline (Assigned → Accepted → Picked Up → Delivered / Failed)
+                item {
+                    VolunteerTimestampedTimelineCard(task = task)
                 }
 
                 item {
@@ -684,17 +767,102 @@ fun VolunteerAssignmentDetailScreen(
                                 onClick = { volunteerViewModel.advanceTaskStatus(task.taskId, "IN_TRANSIT") }
                             )
                         }
-                        "IN_TRANSIT" -> EditorialPillButton(
-                            text = if (task.channelType == "DIRECT_VOLUNTEER") "Mark Delivered to Outreach Point" else "Mark Handed Over to NGO",
-                            icon = Icons.Default.DoneAll,
-                            isLoading = uiState.isSubmitting,
-                            enabled = !uiState.isSubmitting,
-                            onClick = {
-                                val finalState = if (task.channelType == "DIRECT_VOLUNTEER") "DISTRIBUTED" else "DELIVERED"
-                                volunteerViewModel.advanceTaskStatus(task.taskId, finalState)
+                        "IN_TRANSIT" -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            // Handoff confirmer selector (FR-19: Recipient or Trusted Verifier)
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(14.dp),
+                                border = CardDefaults.outlinedCardBorder().copy(
+                                    brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Handoff Confirmation (FR-19)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "Confirm handover with either the recipient or a trusted verifier.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(
+                                            selected = confirmerType == "RECIPIENT",
+                                            onClick = { confirmerType = "RECIPIENT" },
+                                            label = { Text("Recipient", fontSize = 12.sp) },
+                                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
+                                        )
+                                        FilterChip(
+                                            selected = confirmerType == "TRUSTED_VERIFIER",
+                                            onClick = { confirmerType = "TRUSTED_VERIFIER" },
+                                            label = { Text("Trusted Verifier", fontSize = 12.sp) },
+                                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
+                                        )
+                                    }
+                                    OutlinedTextField(
+                                        value = confirmerName,
+                                        onValueChange = { confirmerName = it },
+                                        label = {
+                                            Text(
+                                                if (confirmerType == "TRUSTED_VERIFIER") "Trusted Verifier Name"
+                                                else "Recipient Name / Initials"
+                                            )
+                                        },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
-                        )
+                            EditorialPillButton(
+                                text = if (task.channelType == "DIRECT_VOLUNTEER") "Confirm Delivery to Outreach Point" else "Confirm Handover to Recipient",
+                                icon = Icons.Default.DoneAll,
+                                isLoading = uiState.isSubmitting,
+                                enabled = !uiState.isSubmitting && confirmerName.trim().length >= 2,
+                                onClick = {
+                                    val finalState = if (task.channelType == "DIRECT_VOLUNTEER") "DISTRIBUTED" else "DELIVERED"
+                                    val handoffNote = "Confirmed by $confirmerType: ${confirmerName.trim()}"
+                                    volunteerViewModel.advanceTaskStatus(task.taskId, finalState, handoffNote)
+                                }
+                            )
+                        }
+                        "FAILED" -> Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Default.ReportProblem, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                                Text(
+                                    text = "Delivery marked failed and escalated for coordinator follow-up.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
                         else -> SemanticActionBanner(message = "Route delivery completed.")
+                    }
+                }
+
+                // Explicit Failed Delivery / Escalate / Reassign Flow (FR-20)
+                if (task.status in listOf("PICKUP_SCHEDULED", "ACCEPTED", "COLLECTED", "IN_TRANSIT")) {
+                    item {
+                        EditorialOutlinedButton(
+                            text = "Delivery Issue • Escalate or Reassign",
+                            icon = Icons.Default.ReportProblem,
+                            isDestructive = true,
+                            onClick = { showIssueDialog = true }
+                        )
                     }
                 }
 
@@ -725,9 +893,30 @@ fun VolunteerAssignmentDetailScreen(
                                     )
                                 } else {
                                     Text(
-                                        text = "Confirm handover to an anonymized community outreach group (no personal recipient details stored).",
+                                        text = "Confirm handover via recipient or trusted verifier (anonymized outreach group — no public individual directory).",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(
+                                            selected = confirmerType == "RECIPIENT",
+                                            onClick = { confirmerType = "RECIPIENT" },
+                                            label = { Text("Recipient", fontSize = 12.sp) },
+                                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
+                                        )
+                                        FilterChip(
+                                            selected = confirmerType == "TRUSTED_VERIFIER",
+                                            onClick = { confirmerType = "TRUSTED_VERIFIER" },
+                                            label = { Text("Trusted Verifier", fontSize = 12.sp) },
+                                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
+                                        )
+                                    }
+                                    OutlinedTextField(
+                                        value = confirmerName,
+                                        onValueChange = { confirmerName = it },
+                                        label = { Text(if (confirmerType == "TRUSTED_VERIFIER") "Verifier Name" else "Recipient Name / Representative") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                     uiState.recipientGroups.take(3).forEach { grp ->
                                         Row(
@@ -754,11 +943,12 @@ fun VolunteerAssignmentDetailScreen(
                                         isLoading = uiState.isSubmitting,
                                         enabled = !uiState.isSubmitting && selectedGroupId.isNotBlank(),
                                         onClick = {
+                                            val verifierTag = if (confirmerName.isNotBlank()) "[$confirmerType: ${confirmerName.trim()}] " else "[$confirmerType] "
                                             volunteerViewModel.logAndConfirmBatch(
                                                 allocationId = task.claimId,
                                                 groupId = selectedGroupId,
                                                 quantity = task.claimedQuantity.takeIf { it > 0 } ?: task.portions.toDouble(),
-                                                notes = batchNotes.ifBlank { "Distributed directly to community group." }
+                                                notes = verifierTag + batchNotes.ifBlank { "Distributed directly to community group." }
                                             )
                                         }
                                     )
@@ -771,6 +961,167 @@ fun VolunteerAssignmentDetailScreen(
                 item {
                     SafetyDisclaimerCard(compact = true)
                     Spacer(modifier = Modifier.height(24.dp))
+                }
+            }
+        }
+    }
+
+    if (showIssueDialog && task != null) {
+        val issueReasons = listOf(
+            "Recipient unreachable at dropoff",
+            "Address or access issue",
+            "Food condition or temperature concern",
+            "Vehicle / transit delay"
+        )
+        AlertDialog(
+            onDismissRequest = { showIssueDialog = false },
+            title = { Text("Delivery Issue / Escalation", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Choose whether to escalate a failed delivery to the coordinator or request reassignment (FR-20).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = issueAction == "FAILED_ESCALATE",
+                            onClick = { issueAction = "FAILED_ESCALATE" },
+                            label = { Text("Fail & Escalate", fontSize = 11.5.sp) },
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
+                        )
+                        FilterChip(
+                            selected = issueAction == "REASSIGN_REQUEST",
+                            onClick = { issueAction = "REASSIGN_REQUEST" },
+                            label = { Text("Reassign", fontSize = 11.5.sp) },
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
+                        )
+                    }
+                    issueReasons.forEach { reasonOption ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { issueReason = reasonOption }
+                                .padding(vertical = 2.dp)
+                        ) {
+                            RadioButton(selected = issueReason == reasonOption, onClick = { issueReason = reasonOption })
+                            Text(reasonOption, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    OutlinedTextField(
+                        value = issueNotes,
+                        onValueChange = { issueNotes = it },
+                        label = { Text("Additional details (optional)") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        volunteerViewModel.reportDeliveryIssue(
+                            taskId = task.taskId,
+                            escalateAction = issueAction,
+                            reason = issueReason,
+                            notes = issueNotes
+                        )
+                        showIssueDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (issueAction == "FAILED_ESCALATE") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    ),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text(if (issueAction == "FAILED_ESCALATE") "Mark Failed & Escalate" else "Request Reassignment")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showIssueDialog = false },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+@Composable
+fun VolunteerTimestampedTimelineCard(
+    task: VolunteerTaskDto,
+    modifier: Modifier = Modifier
+) {
+    val isFailed = task.status.equals("FAILED", ignoreCase = true)
+    val isDelivered = task.status in listOf("DELIVERED", "DISTRIBUTED")
+    val isPickedUp = isDelivered || task.status in listOf("COLLECTED", "IN_TRANSIT") || !task.collectedAt.isNullOrBlank()
+    val isAccepted = isPickedUp || task.status in listOf("PICKUP_SCHEDULED", "ACCEPTED") || !task.acceptedAt.isNullOrBlank()
+
+    data class TimelineStep(val title: String, val timestamp: String?, val done: Boolean, val isError: Boolean = false)
+
+    val steps = listOf(
+        TimelineStep("Assigned", task.createdAt, true),
+        TimelineStep("Accepted", task.acceptedAt, isAccepted),
+        TimelineStep("Picked Up", task.collectedAt, isPickedUp),
+        TimelineStep(
+            title = if (isFailed) "Failed / Escalated" else "Delivered",
+            timestamp = task.completedAt,
+            done = isDelivered || isFailed,
+            isError = isFailed
+        )
+    )
+
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(14.dp),
+        border = CardDefaults.outlinedCardBorder().copy(
+            brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
+        ),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = "Status Timeline",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
+            )
+            steps.forEachIndexed { idx, step ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val dotColor = when {
+                        step.isError -> MaterialTheme.colorScheme.error
+                        step.done -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.outline
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                    )
+                    Text(
+                        text = step.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (step.done) FontWeight.Bold else FontWeight.Normal,
+                        color = if (step.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = when {
+                            !step.timestamp.isNullOrBlank() -> TimeUtils.formatShortDisplay(step.timestamp)
+                            step.done -> "Recorded"
+                            else -> "Pending"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (idx < steps.lastIndex) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
                 }
             }
         }
