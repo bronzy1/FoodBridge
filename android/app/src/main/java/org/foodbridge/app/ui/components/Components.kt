@@ -19,13 +19,29 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LocalShipping
+import androidx.compose.material.icons.outlined.PendingActions
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Rule
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -81,11 +97,18 @@ fun FoodBridgeTopBar(
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
                     Box(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(if (isOnline) SuccessGreen else MaterialTheme.colorScheme.tertiary)
+                            .background(
+                                when {
+                                    isOnline && isDarkTheme -> DarkSuccessText
+                                    isOnline -> SuccessGreen
+                                    else -> MaterialTheme.colorScheme.tertiary
+                                }
+                            )
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     val statusText = when {
@@ -124,7 +147,10 @@ fun FoodBridgeTopBar(
                     BadgedBox(
                         badge = {
                             if (notifications.isNotEmpty()) {
-                                Badge(containerColor = UrgentAmber) {
+                                Badge(
+                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                ) {
                                     Text("${notifications.size.coerceAtMost(99)}")
                                 }
                             }
@@ -171,7 +197,7 @@ fun FoodBridgeTopBar(
                             borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
                             borderWidth = 1.dp
                         ),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .then(
                                 if (canSwitchRoles) Modifier.defaultMinSize(minHeight = 48.dp)
@@ -265,7 +291,7 @@ fun FoodBridgeTopBar(
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.background
         )
     )
 }
@@ -281,38 +307,40 @@ fun FoodBridgeBottomBar(
 ) {
     val tabs = remember(role) { RoleNavigationConfig.tabsForRole(role) }
 
-    NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 3.dp,
-        windowInsets = NavigationBarDefaults.windowInsets,
-        modifier = Modifier.border(width = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-    ) {
-        tabs.forEach { tab ->
-            val selected = RoleNavigationConfig.isRouteSelected(tab.route, currentRoute)
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onNavigateTo(tab.route) },
-                icon = {
-                    Icon(
-                        imageVector = tab.icon,
-                        contentDescription = tab.label
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            windowInsets = NavigationBarDefaults.windowInsets
+        ) {
+            tabs.forEach { tab ->
+                val selected = RoleNavigationConfig.isRouteSelected(tab.route, currentRoute)
+                NavigationBarItem(
+                    selected = selected,
+                    onClick = { onNavigateTo(tab.route) },
+                    icon = {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.label
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = tab.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                },
-                label = {
-                    Text(
-                        text = tab.label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            )
+            }
         }
     }
 }
@@ -322,8 +350,17 @@ fun FoodBridgeBottomBar(
 // ==========================================
 @Composable
 fun StatusBadge(state: String, modifier: Modifier = Modifier) {
-    val (bgColor, textColor, label) = when (state.uppercase()) {
-        "AVAILABLE" -> Triple(SuccessGreenContainer, SuccessGreenText, "Available")
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val successBg = if (isDark) DarkSuccessContainer else SuccessGreenContainer
+    val successFg = if (isDark) DarkSuccessText else SuccessGreenText
+    val infoBg = if (isDark) DarkInfoContainer else InfoBlueContainer
+    val infoFg = if (isDark) DarkInfoText else InfoBlueText
+    val neutralBg = if (isDark) DarkNeutralContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+    val neutralFg = if (isDark) DarkNeutralText else MaterialTheme.colorScheme.onSurfaceVariant
+
+    val (bgColor, textColor, label) = when (state.uppercase().replace(' ', '_')) {
+        "AVAILABLE" -> Triple(successBg, successFg, "Available")
+        "REQUESTED" -> Triple(infoBg, infoFg, "Requested")
         "PARTIALLY_CLAIMED" -> Triple(
             MaterialTheme.colorScheme.tertiaryContainer,
             MaterialTheme.colorScheme.onTertiaryContainer,
@@ -334,29 +371,31 @@ fun StatusBadge(state: String, modifier: Modifier = Modifier) {
             MaterialTheme.colorScheme.onPrimaryContainer,
             "Fully Claimed"
         )
-        "PICKUP_ASSIGNED", "COLLECTED", "PICKUP_SCHEDULED", "IN_TRANSIT" -> Triple(
-            InfoBlueContainer,
-            InfoBlueText,
-            when (state.uppercase()) {
+        "PICKUP_IN_PROGRESS", "PICKUP_ASSIGNED", "COLLECTED", "PICKUP_SCHEDULED", "IN_TRANSIT" -> Triple(
+            infoBg,
+            infoFg,
+            when (state.uppercase().replace(' ', '_')) {
                 "PICKUP_SCHEDULED" -> "Pickup Scheduled"
                 "IN_TRANSIT" -> "In Transit"
+                "PICKUP_IN_PROGRESS" -> "Pickup in progress"
                 else -> "En Route"
             }
         )
         "DELIVERED", "DISTRIBUTED", "CONFIRMED" -> Triple(
-            SuccessGreenContainer,
-            SuccessGreenText,
-            when (state.uppercase()) {
+            successBg,
+            successFg,
+            when (state.uppercase().replace(' ', '_')) {
                 "DISTRIBUTED" -> "Distributed"
                 "CONFIRMED" -> "Confirmed"
                 else -> "Delivered"
             }
         )
-        "REJECTED" -> Triple(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, "Inspection Rejected")
-        "CANCELLED" -> Triple(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, "Cancelled")
-        "EXPIRED" -> Triple(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, "Expired")
-        "DRAFT" -> Triple(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, "Draft")
-        else -> Triple(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, state.replace('_', ' '))
+        "FLAGGED" -> Triple(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, "Flagged")
+        "REJECTED" -> Triple(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, "Flagged")
+        "CANCELLED", "CANCELED" -> Triple(neutralBg, neutralFg, "Cancelled")
+        "EXPIRED" -> Triple(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer, "Expired")
+        "DRAFT" -> Triple(neutralBg, neutralFg, "Draft")
+        else -> Triple(neutralBg, neutralFg, state.replace('_', ' '))
     }
 
     Box(
@@ -364,6 +403,9 @@ fun StatusBadge(state: String, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(6.dp))
             .background(bgColor)
             .padding(horizontal = 8.dp, vertical = 3.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Status: $label"
+            }
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -436,11 +478,9 @@ fun MetricStatCard(
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(14.dp),
-        border = CardDefaults.outlinedCardBorder().copy(
-            brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp)
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -511,11 +551,9 @@ fun SafetyDisclaimerCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(14.dp),
-        border = CardDefaults.outlinedCardBorder().copy(
-            brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
-        )
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier.padding(if (compact) 12.dp else 14.dp),
@@ -530,25 +568,25 @@ fun SafetyDisclaimerCard(
             ) {
                 Icon(
                     imageVector = Icons.Default.Shield,
-                    contentDescription = "Safety",
-                    tint = MaterialTheme.colorScheme.primary,
+                    contentDescription = "Safety notice",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(16.dp)
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
             Column {
                 Text(
-                    text = "Kerala Food Safety Assurance",
+                    text = "Food safety notice",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontWeight = FontWeight.SemiBold
                 )
                 if (!compact) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Mandatory physical temperature inspection at pickup. Only verified FSSAI/NGO partners.",
+                        text = "FoodBridge does not certify food safety. Donors and recipients must inspect temperature, packaging, and timing before handoff.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
                         fontSize = 11.5.sp,
                         lineHeight = 15.sp
                     )
@@ -864,8 +902,12 @@ fun StateErrorView(
                 Spacer(modifier = Modifier.height(14.dp))
                 Button(
                     onClick = onRetry,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    shape = RoundedCornerShape(10.dp)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
@@ -979,7 +1021,7 @@ fun ConfirmActionDialog(
 }
 
 // ==========================================
-// EDITORIAL REDESIGN COMPONENTS (STITCH SYSTEM)
+// FOODBRIDGE PRD v2.0 EDITORIAL COMPONENTS
 // ==========================================
 @Composable
 fun EditorialPillButton(
@@ -995,21 +1037,21 @@ fun EditorialPillButton(
         onClick = onClick,
         enabled = enabled && !isLoading,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary
         ),
         elevation = ButtonDefaults.buttonElevation(
-            defaultElevation = 2.dp,
+            defaultElevation = 0.dp,
             pressedElevation = 0.dp,
-            focusedElevation = 2.dp,
-            hoveredElevation = 3.dp,
+            focusedElevation = 0.dp,
+            hoveredElevation = 0.dp,
             disabledElevation = 0.dp
         ),
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 54.dp)
+            .defaultMinSize(minHeight = 50.dp)
             .calmPressScale(interactionSource, enabled = enabled && !isLoading)
     ) {
         if (isLoading) {
@@ -1041,9 +1083,9 @@ fun EditorialWelcomeHero(
     badgeContent: (@Composable () -> Unit)? = null
 ) {
     Surface(
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.primary,
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -1097,12 +1139,12 @@ fun EditorialWelcomeHero(
                 Surface(
                     onClick = onActionClick,
                     interactionSource = ctaInteraction,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 54.dp)
+                        .defaultMinSize(minHeight = 48.dp)
                         .calmPressScale(ctaInteraction)
                 ) {
                     Row(
@@ -1140,11 +1182,11 @@ fun EditorialOutlinedButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         border = BorderStroke(
             width = 1.dp,
             color = if (isDestructive) MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
-            else MaterialTheme.colorScheme.outlineVariant
+            else MaterialTheme.colorScheme.outline
         ),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = fgColor),
         modifier = modifier
@@ -1190,9 +1232,13 @@ fun SemanticActionBanner(
     onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val containerColor = if (isDark) DarkSuccessContainer else SuccessGreenContainer
+    val contentColor = if (isDark) DarkSuccessText else SuccessGreenText
     Surface(
-        color = SuccessGreenContainer,
+        color = containerColor,
         shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -1202,13 +1248,13 @@ fun SemanticActionBanner(
             Icon(
                 imageVector = Icons.Default.CheckCircle,
                 contentDescription = null,
-                tint = SuccessGreenText,
+                tint = contentColor,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = message,
-                color = SuccessGreenText,
+                color = contentColor,
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
@@ -1221,7 +1267,7 @@ fun SemanticActionBanner(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Dismiss",
-                        tint = SuccessGreenText,
+                        tint = contentColor,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1245,10 +1291,8 @@ fun EditorialStatStrip(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(20.dp),
-        border = CardDefaults.outlinedCardBorder().copy(
-            brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
-        )
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
@@ -1340,7 +1384,7 @@ fun EditorialSegmentedTabs(
         ) {
             options.forEachIndexed { idx, label ->
                 val selected = idx == selectedIndex
-                val isDark = MaterialTheme.colorScheme.background.red < 0.3f
+                val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
                 val selectedColor = if (isDark) {
                     MaterialTheme.colorScheme.surfaceContainerHigh
                 } else {
@@ -1489,6 +1533,428 @@ fun FoodBridgeLegalComplianceCard(
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+// ==========================================
+// PRD v2.0 REUSABLE COMPONENTS (§9, §10, §14, §20)
+// ==========================================
+
+/**
+ * Honest FR-26 badge/banner marking demo, sample, or simulated records.
+ * Never obscures content and communicates state via icon + text (not color alone).
+ */
+@Composable
+fun SimulatedDataNotice(
+    text: String = "Sample / Simulated data — for prototype demonstration only.",
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
+    Surface(
+        modifier = modifier
+            .then(if (compact) Modifier else Modifier.fillMaxWidth())
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Simulated data notice: $text"
+            },
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        shape = RoundedCornerShape(if (compact) 6.dp else 10.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = if (compact) 8.dp else 12.dp,
+                vertical = if (compact) 4.dp else 9.dp
+            ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.size(if (compact) 13.dp else 16.dp)
+            )
+            Spacer(modifier = Modifier.width(if (compact) 5.dp else 8.dp))
+            Text(
+                text = text,
+                style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                fontWeight = if (compact) FontWeight.SemiBold else FontWeight.Medium
+            )
+        }
+    }
+}
+
+/**
+ * Dual recipient pathway indicator (FR-10..FR-13):
+ * Organization, Individual, or Both pathways.
+ * Uses icon + text label and adapts cleanly across Light and Dark themes.
+ */
+@Composable
+fun PathwayChip(
+    pathway: String,
+    modifier: Modifier = Modifier
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val normalized = pathway.trim().uppercase().replace(' ', '_')
+    val (label, icon, bg, fg) = when (normalized) {
+        "ORGANIZATION", "ORG", "NGO", "SHELTER" -> TriplePlus(
+            label = "Organization",
+            icon = Icons.Outlined.Groups,
+            bg = MaterialTheme.colorScheme.primaryContainer,
+            fg = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+        "INDIVIDUAL", "DIRECT_INDIVIDUAL", "HOUSEHOLD", "PERSON" -> TriplePlus(
+            label = "Individual",
+            icon = Icons.Outlined.Person,
+            bg = MaterialTheme.colorScheme.secondaryContainer,
+            fg = MaterialTheme.colorScheme.onSecondaryContainer
+        )
+        "BOTH", "ALL", "ORGANIZATION_AND_INDIVIDUAL" -> TriplePlus(
+            label = "Both pathways",
+            icon = Icons.Outlined.TaskAlt,
+            bg = if (isDark) DarkInfoContainer else InfoBlueContainer,
+            fg = if (isDark) DarkInfoText else InfoBlueText
+        )
+        else -> TriplePlus(
+            label = pathway.replace('_', ' ').replaceFirstChar { it.uppercase() },
+            icon = Icons.Outlined.Groups,
+            bg = if (isDark) DarkNeutralContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            fg = if (isDark) DarkNeutralText else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    Surface(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = "Recipient pathway: $label"
+        },
+        color = bg,
+        shape = RoundedCornerShape(6.dp),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(13.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = fg,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+private data class TriplePlus(
+    val label: String,
+    val icon: ImageVector,
+    val bg: Color,
+    val fg: Color
+)
+
+/**
+ * Transparent deterministic match breakdown card (§9, FR-15, §20).
+ * Explicitly labeled "Rules-based match" — never claims to be AI.
+ */
+@Composable
+fun MatchExplanationCard(
+    score: Int,
+    breakdown: Map<String, Number> = emptyMap(),
+    reasons: List<String> = emptyList(),
+    modifier: Modifier = Modifier,
+    title: String = "Suggested match",
+    methodLabel: String = "Rules-based match",
+    maxScore: Int = 100
+) {
+    val safeMax = maxScore.coerceAtLeast(1)
+    val clampedScore = score.coerceIn(0, safeMax)
+    val fraction = clampedScore.toFloat() / safeMax.toFloat()
+    val safeMethodLabel = if (Regex("\\bAI\\b", RegexOption.IGNORE_CASE).containsMatchIn(methodLabel)) {
+        "Rules-based match"
+    } else {
+        methodLabel
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Rule,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = safeMethodLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
+
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "$clampedScore/$safeMax",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Score",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            EditorialAnimatedProgressBar(
+                progress = fraction,
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            )
+
+            if (breakdown.isNotEmpty()) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    breakdown.forEach { (factor, rawValue) ->
+                        val numeric = rawValue.toDouble()
+                        val displayValue = if ((rawValue is Double || rawValue is Float) && numeric in 0.0..1.0) {
+                            "${(numeric * 100).toInt()}%"
+                        } else {
+                            "${numeric.toInt()} pts"
+                        }
+                        val rowProgress = if ((rawValue is Double || rawValue is Float) && numeric in 0.0..1.0) {
+                            numeric.toFloat()
+                        } else {
+                            (numeric / safeMax.toDouble()).toFloat().coerceIn(0f, 1f)
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = factor,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = displayValue,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            EditorialAnimatedProgressBar(
+                                progress = rowProgress,
+                                color = MaterialTheme.colorScheme.secondary,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.height(4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (reasons.isNotEmpty()) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    reasons.forEach { reason ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 6.dp)
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = reason,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * FR-07 Lifecycle status chip with icon + text (never color alone).
+ * Covers Draft, Available, Requested, Confirmed, Pickup in progress,
+ * Delivered, Expired, Cancelled, and Flagged across Light and Dark themes.
+ */
+@Composable
+fun LifecycleStatusChip(
+    status: String,
+    modifier: Modifier = Modifier
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val successBg = if (isDark) DarkSuccessContainer else SuccessGreenContainer
+    val successFg = if (isDark) DarkSuccessText else SuccessGreenText
+    val infoBg = if (isDark) DarkInfoContainer else InfoBlueContainer
+    val infoFg = if (isDark) DarkInfoText else InfoBlueText
+    val neutralBg = if (isDark) DarkNeutralContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+    val neutralFg = if (isDark) DarkNeutralText else MaterialTheme.colorScheme.onSurfaceVariant
+
+    val normalized = status.trim().uppercase().replace(' ', '_').replace('-', '_')
+    val spec = when (normalized) {
+        "DRAFT" -> TriplePlus("Draft", Icons.Outlined.EditNote, neutralBg, neutralFg)
+        "AVAILABLE" -> TriplePlus("Available", Icons.Outlined.CheckCircle, successBg, successFg)
+        "REQUESTED", "PENDING" -> TriplePlus("Requested", Icons.Outlined.PendingActions, infoBg, infoFg)
+        "CONFIRMED", "CLAIMED" -> TriplePlus("Confirmed", Icons.Outlined.TaskAlt, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+        "PICKUP_IN_PROGRESS", "PICKUP_ASSIGNED", "PICKUP_SCHEDULED", "COLLECTED", "IN_TRANSIT" -> TriplePlus(
+            "Pickup in progress",
+            Icons.Outlined.LocalShipping,
+            infoBg,
+            infoFg
+        )
+        "DELIVERED", "DISTRIBUTED" -> TriplePlus("Delivered", Icons.Outlined.Verified, successBg, successFg)
+        "EXPIRED" -> TriplePlus(
+            "Expired",
+            Icons.Outlined.Schedule,
+            MaterialTheme.colorScheme.tertiaryContainer,
+            MaterialTheme.colorScheme.onTertiaryContainer
+        )
+        "CANCELLED", "CANCELED" -> TriplePlus("Cancelled", Icons.Outlined.Cancel, neutralBg, neutralFg)
+        "FLAGGED", "REJECTED" -> TriplePlus(
+            "Flagged",
+            Icons.Outlined.Flag,
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.onErrorContainer
+        )
+        else -> TriplePlus(
+            status.replace('_', ' ').replaceFirstChar { it.uppercase() },
+            Icons.Outlined.Info,
+            neutralBg,
+            neutralFg
+        )
+    }
+
+    Surface(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = "Listing status: ${spec.label}"
+        },
+        color = spec.bg,
+        shape = RoundedCornerShape(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = spec.icon,
+                contentDescription = null,
+                tint = spec.fg,
+                modifier = Modifier.size(13.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = spec.label,
+                style = MaterialTheme.typography.labelSmall,
+                color = spec.fg,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/**
+ * FR-13 exact-address and contact masking notice.
+ * Reassures donors and individual recipients that exact details remain private until confirmed.
+ */
+@Composable
+fun PrivacyMaskBanner(
+    message: String = "Exact address and contact details remain hidden until a claim or task is confirmed. No public individual directory is shown.",
+    modifier: Modifier = Modifier,
+    title: String = "Privacy protected"
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$title: $message"
+            },
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.VisibilityOff,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier
+                    .padding(top = 1.dp)
+                    .size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
             }
         }

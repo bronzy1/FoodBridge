@@ -1,5 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Core Brand & Notices -->
     <string name="app_name">FoodBridge</string>
     <string name="tagline">Surplus Food Rescue Coordination</string>
-    <string name="simulated_notice">SIMULATED DATA — Kerala Pilot Prototype</string>
+    <string name="location_context">Thiruvananthapuram, Kerala</string>
+    <string name="simulated_notice">Sample / Simulated data — for prototype demonstration only.</string>
+    <string name="food_safety_notice_title">Food safety notice</string>
+    <string name="food_safety_notice_body">FoodBridge does not certify food safety. Donors and recipients must check temperature, packaging, and timing before handoff.</string>
+
+    <!-- Primary Bottom Navigation Tabs (PRD §10) -->
+    <string name="nav_home">Home</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_activity">Activity</string>
+    <string name="nav_profile">Profile</string>
+
+    <!-- Dual Recipient Pathways (FR-10..FR-13) -->
+    <string name="pathway_organization">Organization</string>
+    <string name="pathway_individual">Individual</string>
+    <string name="pathway_both">Both pathways</string>
+
+    <!-- Listing & Delivery Lifecycle Statuses (FR-07) -->
+    <string name="status_draft">Draft</string>
+    <string name="status_available">Available</string>
+    <string name="status_requested">Requested</string>
+    <string name="status_confirmed">Confirmed</string>
+    <string name="status_pickup_in_progress">Pickup in progress</string>
+    <string name="status_delivered">Delivered</string>
+    <string name="status_expired">Expired</string>
+    <string name="status_cancelled">Cancelled</string>
+    <string name="status_flagged">Flagged</string>
+
+    <!-- Matching & Privacy Guardrails (FR-13, §9, §20) -->
+    <string name="match_title">Suggested match</string>
+    <string name="match_method_rules_based">Rules-based match</string>
+    <string name="privacy_banner_title">Privacy protected</string>
+    <string name="privacy_banner_body">Exact address and contact details remain hidden until a claim or task is confirmed. No public individual directory is shown.</string>
+    <string name="offline_notice">Offline mode: showing cached read-only data.</string>
+
+    <!-- Common Actions & States -->
+    <string name="action_confirm">Confirm</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_back">Navigate back</string>
+    <string name="state_loading">Loading…</string>
+    <string name="state_error_title">Unable to load data</string>
 </resources>
