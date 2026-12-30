@@ -29,8 +29,8 @@ class MainActivity : ComponentActivity() {
                 darkScrim = Color.TRANSPARENT
             ),
             navigationBarStyle = SystemBarStyle.auto(
-                lightScrim = Color.argb(0xE6, 0xF6, 0xF5, 0xF1),
-                darkScrim = Color.argb(0xD9, 0x11, 0x11, 0x10)
+                lightScrim = Color.argb(0xF2, 0xF7, 0xF5, 0xEF),
+                darkScrim = Color.argb(0xEB, 0x16, 0x1C, 0x18)
             )
         )
         val systemReducedMotion = FoodBridgeMotion.isSystemReducedMotion(this)

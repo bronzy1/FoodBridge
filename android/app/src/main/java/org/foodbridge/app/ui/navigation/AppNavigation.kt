@@ -31,7 +31,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
     val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Splash.route
     var userRole by remember { mutableStateOf(RetrofitClient.userRole) }
 
-    // State holder for passing draft between Camera -> AI Analysis -> Confirmation
+    // State holder for passing draft between Camera -> Draft Helper -> Confirmation
     var pendingPhotoUrl by remember { mutableStateOf("https://storage.foodbridge.in/demo/kerala-biryani.jpg") }
     var pendingNotesHint by remember { mutableStateOf("wedding banquet leftovers in warming chafers") }
     var currentExtraction by remember {
@@ -43,8 +43,8 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 suggestedQuantity = 100.0,
                 suggestedUnit = "PORTIONS",
                 suggestedPortions = 100,
-                advisoryNotes = "Warm catering tray detected. Suggest heated warmer holding container until pickup.",
-                disclaimer = "AI provides draft extraction only. Human donor verification required."
+                advisoryNotes = "Warm catering tray noted. Consider insulated holding containers until pickup.",
+                disclaimer = "Listing draft helper provides starting suggestions only. Human donor verification is required before publishing."
             )
         )
     }
@@ -76,8 +76,14 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
         currentRoute == Screen.Onboarding.route ||
         currentRoute.startsWith(Screen.Login.route)
 
+    val authContainerColor = when {
+        currentRoute == Screen.Splash.route -> Color(0xFF244C3A) // PRD Forest Green
+        isFullBleedAuth -> Color(0xFFF7F5EF) // PRD Warm Ivory
+        else -> MaterialTheme.colorScheme.background
+    }
+
     Scaffold(
-        containerColor = if (isFullBleedAuth) Color(0xFF0A0A09) else MaterialTheme.colorScheme.background,
+        containerColor = authContainerColor,
         contentWindowInsets = if (isFullBleedAuth) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         bottomBar = {
             if (RoleNavigationConfig.bottomBarRoutes.contains(currentRoute)) {
@@ -211,14 +217,15 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                     onRoleSelected = { selectedRole ->
                         userRole = selectedRole
                         if (RetrofitClient.sessionManager.isAuthenticated) {
-                            if (selectedRole.equals("INDIVIDUAL", ignoreCase = true)) {
-                                navController.navigate(Screen.DonorHome.route) {
+                            when (selectedRole.uppercase()) {
+                                "INDIVIDUAL" -> navController.navigate(Screen.DonorHome.route) {
                                     popUpTo(Screen.RoleSelection.route) { inclusive = true }
                                 }
-                            } else if (selectedRole.equals("VOLUNTEER", ignoreCase = true)) {
-                                navController.navigate(Screen.VolunteerRegistration.route)
-                            } else {
-                                navController.navigate(Screen.OrgRegistration.route)
+                                "INDIVIDUAL_RECIPIENT" -> navController.navigate(Screen.RecipientHome.route) {
+                                    popUpTo(Screen.RoleSelection.route) { inclusive = true }
+                                }
+                                "VOLUNTEER" -> navController.navigate(Screen.VolunteerRegistration.route)
+                                else -> navController.navigate(Screen.OrgRegistration.route)
                             }
                         } else {
                             navController.popBackStack()
@@ -296,7 +303,7 @@ fun AppNavigation(navController: NavHostController = rememberNavController()) {
                 )
             }
 
-            // 9. AI Draft Analysis
+            // 9. Listing Draft Helper
             composable(Screen.AIDraftAnalysis.route) {
                 AIDraftAnalysisScreen(
                     photoUrl = pendingPhotoUrl,
