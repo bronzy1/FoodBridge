@@ -241,6 +241,45 @@ class VolunteerViewModel(
         }
     }
 
+    fun reportDeliveryIssue(
+        taskId: String,
+        escalateAction: String, // "FAILED_ESCALATE" or "REASSIGN_REQUEST"
+        reason: String,
+        notes: String
+    ) {
+        val cleanReason = reason.trim()
+        if (cleanReason.length < 3) {
+            _uiState.update { it.copy(errorMessage = "Select or describe an issue reason before submitting.") }
+            return
+        }
+        val targetStatus = if (escalateAction == "REASSIGN_REQUEST") "AVAILABLE" else "FAILED"
+        val combinedNotes = buildString {
+            append(if (escalateAction == "REASSIGN_REQUEST") "[REASSIGN_REQUEST]" else "[FAILED_ESCALATE]")
+            append(" Reason: ").append(cleanReason)
+            if (notes.isNotBlank()) append(" — ").append(notes.trim())
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, actionMessage = null) }
+            when (val res = gateway.updateTaskStatus(taskId, targetStatus, combinedNotes)) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            actionMessage = if (escalateAction == "REASSIGN_REQUEST") {
+                                "Reassignment requested and logged with reason."
+                            } else {
+                                "Delivery marked failed and escalated to coordinator with logged reason."
+                            }
+                        )
+                    }
+                    loadDashboard()
+                }
+                is ApiResult.HttpError -> _uiState.update { it.copy(isSubmitting = false, errorMessage = res.detail) }
+                is ApiResult.NetworkError -> _uiState.update { it.copy(isSubmitting = false, errorMessage = res.message, isOffline = true) }
+            }
+        }
+    }
+
     fun logAndConfirmBatch(
         allocationId: String,
         groupId: String,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -33,15 +34,34 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.foodbridge.app.core.location.GeocoderService
 import org.foodbridge.app.core.network.RetrofitClient
-import org.foodbridge.app.core.theme.*
 import org.foodbridge.app.core.util.TimeUtils
 import org.foodbridge.app.data.models.ClaimDto
 import org.foodbridge.app.data.models.RankedOfferDto
 import org.foodbridge.app.ui.components.*
 
 // ==========================================
-// 12. RECIPIENT HOME DASHBOARD
+// 12. RECIPIENT HOME DASHBOARD (ORG + INDIVIDUAL)
 // ==========================================
+private fun recipientPathwayFromNotes(notes: String?): String = when {
+    notes.isNullOrBlank() -> "BOTH"
+    notes.contains("[Pathway: INDIVIDUAL]", ignoreCase = true) -> "INDIVIDUAL"
+    notes.contains("[Pathway: ORGANIZATION]", ignoreCase = true) -> "ORGANIZATION"
+    else -> "BOTH"
+}
+
+private fun recipientPathwayLabel(code: String): String = when (code.uppercase()) {
+    "INDIVIDUAL" -> "Individual"
+    "ORGANIZATION" -> "Organization"
+    else -> "Org + Individual"
+}
+
+private fun maskedPickupArea(address: String, hasAuthorizedClaim: Boolean, isMaskedDonor: Boolean): String {
+    if (hasAuthorizedClaim || !isMaskedDonor) return address
+    val parts = address.split(",").map { it.trim() }.filter { it.isNotBlank() }
+    val area = if (parts.size >= 2) parts.takeLast(2).joinToString(", ") else address.ifBlank { "Approximate area" }
+    return "Approx. $area (exact address hidden until claim)"
+}
+
 @Composable
 fun RecipientHomeScreen(
     recipientViewModel: RecipientViewModel = viewModel(),
@@ -51,9 +71,14 @@ fun RecipientHomeScreen(
     onNavigateToNotifications: () -> Unit = {}
 ) {
     val uiState by recipientViewModel.uiState.collectAsState()
+    val isIndividualRecipient = RetrofitClient.userRole.equals("INDIVIDUAL_RECIPIENT", ignoreCase = true)
     val myClaims = uiState.myClaims
     var selectedClaimTab by remember { mutableIntStateOf(0) } // 0: Active, 1: Delivered, 2: All
-    val orgDisplayName = RetrofitClient.currentOrgName.ifEmpty { "Recipient Organization" }
+    val displayTitle = if (isIndividualRecipient) {
+        RetrofitClient.currentUserName.ifEmpty { "Individual Recipient" }
+    } else {
+        RetrofitClient.currentOrgName.ifEmpty { "Recipient Organization" }
+    }
 
     LaunchedEffect(Unit) {
         recipientViewModel.loadDashboard()
@@ -82,9 +107,9 @@ fun RecipientHomeScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             FoodBridgeTopBar(
-                title = "Recipient Portal",
-                subtitle = orgDisplayName,
-                currentRole = "RECIPIENT",
+                title = if (isIndividualRecipient) "My Food Support" else "Recipient Portal",
+                subtitle = displayTitle,
+                currentRole = RetrofitClient.userRole.ifBlank { "RECIPIENT" },
                 onRoleChange = onRoleChange,
                 onNotificationClick = onNavigateToNotifications,
                 actions = {
@@ -121,6 +146,35 @@ fun RecipientHomeScreen(
                         }
                     }
 
+                    item {
+                        val isDemo = RetrofitClient.sessionManager.currentSession?.isDemoOffline == true
+                        if (isDemo) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Science,
+                                        contentDescription = "Sample data",
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Sample / Simulated Data — demo offers only.",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     uiState.claimsError?.let { err ->
                         item {
                             StateErrorView(
@@ -135,12 +189,16 @@ fun RecipientHomeScreen(
                     item {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             EditorialWelcomeHero(
-                                eyebrow = "SHELTER & KITCHEN PARTNER",
-                                title = orgDisplayName,
-                                subtitle = "Browse ranked surplus donations, inspect pickups, and coordinate safe community distribution.",
-                                icon = Icons.Default.Storefront,
+                                eyebrow = if (isIndividualRecipient) "DIRECT INDIVIDUAL PATHWAY" else "ORGANIZATION RECIPIENT",
+                                title = displayTitle,
+                                subtitle = if (isIndividualRecipient) {
+                                    "Request eligible surplus meals privately. Your identity and exact address are never shown in a public directory."
+                                } else {
+                                    "Browse rules-matched surplus donations, inspect pickups, and coordinate safe community distribution."
+                                },
+                                icon = if (isIndividualRecipient) Icons.Default.Person else Icons.Default.Storefront,
                                 actionText = "Browse available surplus food",
-                                actionIcon = Icons.Default.Map,
+                                actionIcon = Icons.Default.List,
                                 onActionClick = onNavigateToFeed
                             )
                             Spacer(modifier = Modifier.height(16.dp))
@@ -165,6 +223,11 @@ fun RecipientHomeScreen(
                         }
                     }
 
+                    // Privacy & Consent Notice (FR-13)
+                    item {
+                        RecipientPrivacyNoticeBanner()
+                    }
+
                     // Safety Assurance Callout
                     item {
                         SafetyDisclaimerCard(compact = true)
@@ -173,8 +236,8 @@ fun RecipientHomeScreen(
                     // Claims Section Header with Editorial Tabs
                     item {
                         SectionHeader(
-                            title = "My Organization Claims",
-                            subtitle = "Track pickup coordination and physical handover inspections",
+                            title = if (isIndividualRecipient) "My Requests & Deliveries" else "My Organization Claims",
+                            subtitle = "Track pickup coordination and physical handover checks",
                             actionText = "Find Food",
                             onActionClick = onNavigateToFeed
                         )
@@ -340,8 +403,8 @@ fun AvailableFoodFeedScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             FoodBridgeTopBar(
-                title = "Available Surplus Food",
-                subtitle = if (isMapMode) "OpenStreetMap Discovery" else "Algorithmic Priority Matching",
+                title = "Discover Surplus Food",
+                subtitle = if (isMapMode) "Approximate Area Map" else "List-first • Rules-based matching",
                 canNavigateBack = true,
                 onNavigateBack = onNavigateBack,
                 actions = {
@@ -427,19 +490,60 @@ fun AvailableFoodFeedScreen(
                         FilterChip(
                             selected = uiState.filterVegOnly,
                             onClick = { recipientViewModel.toggleVegFilter() },
-                            label = { Text("Vegetarian Only") },
+                            label = { Text("Veg Only", fontSize = 12.sp) },
                             leadingIcon = {
-                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(SuccessGreen))
-                            }
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                            },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         )
                         FilterChip(
-                            selected = uiState.filterUrgentOnly,
-                            onClick = { recipientViewModel.toggleUrgentFilter() },
-                            label = { Text("Urgent Rescue (< 2h)") },
+                            selected = uiState.filterDeadlineHours == 2,
+                            onClick = {
+                                recipientViewModel.setDeadlineFilter(if (uiState.filterDeadlineHours == 2) null else 2)
+                            },
+                            label = { Text("Deadline < 2h", fontSize = 12.sp) },
                             leadingIcon = {
-                                Icon(Icons.Default.Bolt, contentDescription = null, tint = UrgentAmber, modifier = Modifier.size(14.dp))
+                                Icon(
+                                    Icons.Default.Bolt,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        )
+                        FilterChip(
+                            selected = uiState.filterDeadlineHours == 6,
+                            onClick = {
+                                recipientViewModel.setDeadlineFilter(if (uiState.filterDeadlineHours == 6) null else 6)
+                            },
+                            label = { Text("< 6h", fontSize = 12.sp) },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        )
+                    }
+
+                    // Food type & pathway filters
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val filterItems = listOf(
+                            Triple("All Food", uiState.filterFoodType == "ALL") { recipientViewModel.setFoodTypeFilter("ALL") },
+                            Triple("Meals", uiState.filterFoodType == "COOKED_MEALS") { recipientViewModel.setFoodTypeFilter("COOKED_MEALS") },
+                            Triple("Bakery", uiState.filterFoodType == "BAKERY") { recipientViewModel.setFoodTypeFilter("BAKERY") },
+                            Triple("Packaged", uiState.filterFoodType == "PACKAGED_DRY") { recipientViewModel.setFoodTypeFilter("PACKAGED_DRY") },
+                            Triple("Org Pathway", uiState.filterPathway == "ORGANIZATION") {
+                                recipientViewModel.setPathwayFilter(if (uiState.filterPathway == "ORGANIZATION") "ALL" else "ORGANIZATION")
+                            },
+                            Triple("Individual Pathway", uiState.filterPathway == "INDIVIDUAL") {
+                                recipientViewModel.setPathwayFilter(if (uiState.filterPathway == "INDIVIDUAL") "ALL" else "INDIVIDUAL")
                             }
                         )
+                        items(filterItems, key = { it.first }) { (label, selected, onClick) ->
+                            FilterChip(
+                                selected = selected,
+                                onClick = onClick,
+                                label = { Text(label, fontSize = 11.5.sp) },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                            )
+                        }
                     }
                 }
 
@@ -553,8 +657,22 @@ fun AvailableFoodFeedScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        item {
+                            RecipientPrivacyNoticeBanner(compact = true)
+                        }
+
+                        // Explainable "Suggested match" card (§9, FR-15, §20 — strictly rules-based, NEVER AI)
+                        filteredOffers.firstOrNull()?.let { topOffer ->
+                            item {
+                                SuggestedMatchCard(
+                                    offer = topOffer,
+                                    onInspectClick = { onNavigateToOffer(topOffer.donation.id) }
+                                )
+                            }
+                        }
+
                         item {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -562,13 +680,14 @@ fun AvailableFoodFeedScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "${filteredOffers.size} Offers Ranked For Your Organization",
+                                    text = "${filteredOffers.size} Available Offers",
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.semantics { heading() }
                                 )
                                 Text(
-                                    text = "Round-Matched",
-                                    fontSize = 12.sp,
+                                    text = "Rules-based order",
+                                    fontSize = 11.5.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -592,71 +711,203 @@ fun AvailableFoodFeedScreen(
 }
 
 @Composable
-fun RankedOfferCard(offer: RankedOfferDto, onClick: () -> Unit) {
-    val hoursLeft = TimeUtils.hoursRemainingFromNow(offer.donation.consumeByTimestamp)
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(14.dp),
+fun RecipientPrivacyNoticeBanner(
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(12.dp),
         border = CardDefaults.outlinedCardBorder().copy(
             brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp)
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Row(
+            modifier = Modifier.padding(if (compact) 10.dp else 12.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Lock,
+                contentDescription = "Privacy protected",
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = if (compact) {
+                    "Exact addresses & contacts stay hidden until claim confirmation. No public individual directory."
+                } else {
+                    "Privacy & consent (FR-13): exact donor and individual recipient addresses/contacts remain masked until an authorized claim or task is confirmed. FoodBridge has no public directory of individuals."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                lineHeight = 16.sp
+            )
+        }
+    }
+}
+
+@Composable
+fun SuggestedMatchCard(
+    offer: RankedOfferDto,
+    onInspectClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val hoursLeft = TimeUtils.hoursRemainingFromNow(offer.donation.consumeByTimestamp)
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(14.dp),
+        border = CardDefaults.outlinedCardBorder().copy(
+            brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+        ),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer)
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
-                        text = "Score: ${(offer.score * 100).toInt()}% • ${offer.distanceKm} km (${offer.estimatedTransitMinutes}m)",
-                        fontSize = 11.5.sp,
+                        text = "Suggested match • Rules-based",
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
+                Text(
+                    text = "${(offer.score * 100).toInt()}% fit",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Text(
+                text = offer.donation.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "Deterministic weights (not AI): Distance/feasibility 35% • Urgency 30% • Quantity/capacity fit 25% • Preference 10%",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 15.sp
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                UrgencyBadge(hoursLeft = hoursLeft)
+                TextButton(
+                    onClick = onInspectClick,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                ) {
+                    Text("Review Match", fontWeight = FontWeight.Bold)
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
+}
 
+@Composable
+fun RankedOfferCard(offer: RankedOfferDto, onClick: () -> Unit) {
+    val hoursLeft = TimeUtils.hoursRemainingFromNow(offer.donation.consumeByTimestamp)
+    val isMasked = offer.donation.donorType == "INDIVIDUAL" || offer.donation.isLocationMasked
+    val pathwayLabel = recipientPathwayLabel(recipientPathwayFromNotes(offer.donation.additionalNotes))
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(12.dp),
+        border = CardDefaults.outlinedCardBorder().copy(
+            brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (offer.donation.vegNonVeg == "VEG") MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.error
+                            )
+                    )
+                    Text(
+                        text = "${offer.distanceKm} km • Rules ${(offer.score * 100).toInt()}%",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 UrgencyBadge(hoursLeft = hoursLeft)
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(if (offer.donation.vegNonVeg == "VEG") SuccessGreen else DangerRed)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = offer.donation.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "From: ${offer.donation.donorDisplayLabel ?: offer.donation.donorOrgName ?: "Donor"} • ${offer.donation.pickupAddress}",
+                text = offer.donation.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Text(
+                text = "${offer.donation.donorDisplayLabel ?: offer.donation.donorOrgName ?: "Donor"} • ${
+                    maskedPickupArea(offer.donation.pickupAddress, hasAuthorizedClaim = false, isMaskedDonor = isMasked)
+                }",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${offer.donation.availableQuantity.toInt()} ${offer.donation.unit.lowercase()}",
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 12.5.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            text = pathwayLabel,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    StorageConditionBadge(offer.donation.storageConditionDeclared)
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -664,61 +915,16 @@ fun RankedOfferCard(offer: RankedOfferDto, onClick: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${offer.donation.availableQuantity.toInt()} ${offer.donation.unit.lowercase()} available",
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 13.sp
+                    text = "Window: ${TimeUtils.formatShortDisplay(offer.donation.consumeByTimestamp)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = offer.donation.foodSourceDisplayLabel(),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                        )
-                    }
-                    StorageConditionBadge(offer.donation.storageConditionDeclared)
-                }
-            }
-
-            if (offer.donation.allergensDeclared.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    offer.donation.allergensDeclared.take(3).forEach { allergen ->
-                        AllergenChip(allergen)
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
                 Text(
-                    text = offer.explanationText,
-                    fontSize = 11.5.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    lineHeight = 16.sp,
-                    modifier = Modifier.padding(10.dp)
+                    text = "Review →",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                 )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            Button(
-                onClick = onClick,
-                modifier = Modifier.fillMaxWidth().height(44.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text("Review & Claim Portions", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
             }
         }
     }
@@ -754,7 +960,10 @@ fun DonationDetailClaimScreen(
             )
         },
         bottomBar = {
-            if (donation != null && donation.availableQuantity > 0) {
+            val isClaimableState = donation != null &&
+                donation.availableQuantity > 0 &&
+                donation.state !in listOf("EXPIRED", "CANCELLED", "FLAGGED", "REJECTED")
+            if (isClaimableState) {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 6.dp,
@@ -772,11 +981,16 @@ fun DonationDetailClaimScreen(
                             onClick = { onNavigateToClaimQuantity(donationId) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp),
+                                .defaultMinSize(minHeight = 52.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Claim Portions for Organization", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            val isIndRec = RetrofitClient.userRole.equals("INDIVIDUAL_RECIPIENT", ignoreCase = true)
+                            Text(
+                                if (isIndRec) "Request Portions" else "Claim Portions for Organization",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
                         }
                     }
                 }
@@ -919,7 +1133,7 @@ fun DonationDetailClaimScreen(
                 DetailRow("Dietary Type", if (donation.vegNonVeg == "VEG") "Vegetarian (Veg)" else "Non-Vegetarian")
                 DetailRow("Holding Storage", donation.storageConditionDeclared)
                 DetailRow("Declared Allergens", donation.allergensDeclared.joinToString(", ").ifEmpty { "None declared" })
-                DetailRow("Pickup Address", donation.pickupAddress)
+                DetailRow("Pickup Address", maskedPickupArea(donation.pickupAddress, hasAuthorizedClaim = false, isMaskedDonor = isPrivacyMasked))
                 DetailRow("Consume-by Deadline", TimeUtils.formatShortDisplay(donation.consumeByTimestamp))
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -986,7 +1200,7 @@ fun DonationDetailClaimScreen(
                                 )
                                 uiState.reportError?.let { rErr ->
                                     Spacer(modifier = Modifier.height(6.dp))
-                                    Text(rErr, color = DangerRed, fontSize = 12.sp)
+                                    Text(rErr, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                                 }
                             }
                         },
@@ -1000,8 +1214,9 @@ fun DonationDetailClaimScreen(
                                         description = reportDescription
                                     )
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = DangerRed),
-                                enabled = !uiState.isSubmittingReport
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                                enabled = !uiState.isSubmittingReport,
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                             ) {
                                 Text("Submit Report", fontWeight = FontWeight.Bold)
                             }
@@ -1043,8 +1258,8 @@ fun RankedOfferExplanationScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             FoodBridgeTopBar(
-                title = "Ranking Transparency",
-                subtitle = "Deterministic Rescue Engine",
+                title = "Rules-Based Match",
+                subtitle = "Transparent weights (not AI)",
                 canNavigateBack = true,
                 onNavigateBack = onNavigateBack
             )
@@ -1063,23 +1278,47 @@ fun RankedOfferExplanationScreen(
                 StateEmptyView(
                     icon = Icons.Default.Analytics,
                     title = "Ranking Details Unavailable",
-                    message = "Unable to locate ranking metadata for this offer.",
+                    message = "Unable to locate rules-based match metadata for this offer.",
                     actionLabel = "Back",
                     onAction = onNavigateBack
                 )
             } else {
                 Text(
-                    text = "Explainable Allocation Engine",
+                    text = "Rules-Based Matching Breakdown",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "FoodBridge uses a deterministic multi-factor scoring model to allocate surplus fairly across verified organizations.",
+                    text = "FoodBridge uses deterministic, auditable rules — NOT AI or black-box prediction — to rank eligible offers after hard safety/pathway checks.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 19.sp
                 )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(14.dp),
+                    border = CardDefaults.outlinedCardBorder().copy(
+                        brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "PRD v2.0 Deterministic Weights",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        DetailRow("Pickup feasibility / distance", "35%")
+                        DetailRow("Urgency (consume-by window)", "30%")
+                        DetailRow("Quantity / capacity fit", "25%")
+                        DetailRow("Recipient preference", "10%")
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -1498,8 +1737,8 @@ fun PickupCoordinationScreen(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 val context = LocalContext.current
-                val pickupLat = donation?.latitude ?: 9.9816
-                val pickupLon = donation?.longitude ?: 76.2798
+                val pickupLat = donation?.latitude ?: 8.5022
+                val pickupLon = donation?.longitude ?: 76.9522
                 Text(
                     text = "Pickup Route Map",
                     style = MaterialTheme.typography.titleSmall,
@@ -1511,8 +1750,8 @@ fun PickupCoordinationScreen(
                     pickupLat = pickupLat,
                     pickupLon = pickupLon,
                     pickupLabel = donation?.pickupAddress ?: "Donor Pickup Point",
-                    dropoffLat = 9.9720,
-                    dropoffLon = 76.2860,
+                    dropoffLat = 8.5205,
+                    dropoffLon = 76.9428,
                     dropoffLabel = claim.recipientOrgName ?: "Recipient Shelter",
                     onNavigateExternal = {
                         GeocoderService.openExternalNavigation(
@@ -1842,8 +2081,8 @@ fun HandoverVerificationScreen(
                     label = { Text("Accept Food (Safe)") },
                     leadingIcon = { Icon(Icons.Default.Check, contentDescription = null) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = SuccessGreenContainer,
-                        selectedLabelColor = SuccessGreenText
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                     ),
                     modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
                 )
@@ -1934,7 +2173,7 @@ fun HandoverVerificationScreen(
                     .fillMaxWidth()
                     .height(52.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (accepted) MaterialTheme.colorScheme.primary else DangerRed
+                    containerColor = if (accepted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 ),
                 shape = RoundedCornerShape(12.dp),
                 enabled = !uiState.isSubmittingHandover && (accepted || rejectionReason.isNotBlank())

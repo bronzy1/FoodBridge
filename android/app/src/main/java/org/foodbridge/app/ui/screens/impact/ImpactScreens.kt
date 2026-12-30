@@ -23,19 +23,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import org.foodbridge.app.core.network.RetrofitClient
 import org.foodbridge.app.core.session.SessionManager
-import org.foodbridge.app.core.theme.*
 import org.foodbridge.app.core.util.TimeUtils
 import org.foodbridge.app.data.repository.FoodBridgeRepository
 import org.foodbridge.app.ui.components.*
 
 // ==========================================
-// 21. CONFIRMED IMPACT ANALYTICS DASHBOARD
+// 21. DELIVERED IMPACT OVERVIEW DASHBOARD (PRD v2.0 FR-25, FR-26, §20, §21)
 // ==========================================
 @Composable
 fun ImpactDashboardScreen(
@@ -44,7 +44,26 @@ fun ImpactDashboardScreen(
     onNavigateToNotifications: () -> Unit = {}
 ) {
     val uiState by impactViewModel.uiState.collectAsState()
+    val session by RetrofitClient.sessionManager.session.collectAsState()
     val impact = uiState.metrics
+    val isSimulatedMode = (session?.isDemoOffline == true) ||
+        (impact?.statusLabel?.let {
+            it.contains("DEMO", ignoreCase = true) ||
+                it.contains("SIMULAT", ignoreCase = true) ||
+                it.contains("SAMPLE", ignoreCase = true)
+        } ?: true)
+
+    val deliveredKg = if ((impact?.deliveredKg ?: 0.0) > 0.0 || (impact?.confirmedKg ?: 0.0) > 0.0) {
+        maxOf(impact?.deliveredKg ?: 0.0, impact?.confirmedKg ?: 0.0)
+    } else {
+        impact?.totalKgRescued ?: 0.0
+    }
+    val kgPerMeal = (impact?.configuredKgPerMeal ?: 0.4).takeIf { it > 0.0 } ?: 0.4
+    val deliveredMealsEstimate = when {
+        (impact?.confirmedMealsRescued ?: 0) > 0 -> impact?.confirmedMealsRescued ?: 0
+        deliveredKg > 0.0 -> (deliveredKg / kgPerMeal).toInt()
+        else -> 0
+    }
 
     LaunchedEffect(Unit) {
         impactViewModel.loadImpact()
@@ -54,14 +73,18 @@ fun ImpactDashboardScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             FoodBridgeTopBar(
-                title = "Verified Impact",
-                subtitle = "Confirmed Deliveries Only",
+                title = "Impact Overview",
+                subtitle = if (isSimulatedMode) "Sample / Simulated Data • Delivered Only" else "Delivered Records Only",
                 currentRole = RetrofitClient.userRole,
                 onRoleChange = onRoleChange,
                 onNotificationClick = onNavigateToNotifications,
                 actions = {
                     IconButton(onClick = { impactViewModel.loadImpact() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh impact metrics", tint = MaterialTheme.colorScheme.primary)
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = "Refresh impact metrics",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             )
@@ -75,29 +98,68 @@ fun ImpactDashboardScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (isSimulatedMode) {
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    shape = RoundedCornerShape(14.dp),
+                    border = CardDefaults.outlinedCardBorder().copy(
+                        brush = androidx.compose.ui.graphics.SolidColor(
+                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
+                        )
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Science,
+                            contentDescription = "Sample or simulated data",
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Sample / Simulated Data",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                            Text(
+                                text = "Figures shown in demo/offline mode are illustrative sample records — not live real-world rescued meal totals or verified partnerships.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
+                    }
+                }
+            }
+
             if (uiState.isOffline) {
                 OfflineStatusBanner(
-                    message = "Offline mode: showing cached impact snapshot.",
+                    message = "Offline mode: showing cached snapshot.",
                     onRetry = { impactViewModel.loadImpact() }
                 )
             }
 
             EditorialWelcomeHero(
-                eyebrow = "CONFIRMED RESCUE LEDGER",
-                title = "${impact?.estimatedMealsRescued ?: 0} Meals Confirmed",
-                subtitle = "${impact?.statusLabel ?: "KERALA NETWORK"} • Only verified handovers & confirmed distributions are counted in completed impact.",
-                icon = Icons.Default.Verified
+                eyebrow = if (isSimulatedMode) "SIMULATED DELIVERED LEDGER" else "DELIVERED RESCUE LEDGER",
+                title = "$deliveredMealsEstimate est. meals",
+                subtitle = "Counts DELIVERED records only (${String.format("%.1f", deliveredKg)} kg delivered across ${impact?.completedRescuesCount ?: 0} completed handoffs).",
+                icon = Icons.Default.Inventory2
             )
 
             EditorialStatStrip(
                 stats = listOf(
-                    EditorialStatItem("${impact?.estimatedMealsRescued ?: 0}", "Confirmed Meals", highlighted = true),
-                    EditorialStatItem("${String.format("%.1f", impact?.totalKgRescued ?: 0.0)} kg", "Verified kg", highlighted = true),
-                    EditorialStatItem("${(impact?.claimCompletionRatePercent ?: 0.0).toInt()}%", "Completed")
+                    EditorialStatItem("$deliveredMealsEstimate", "Est. Meals\n(Delivered)", highlighted = true),
+                    EditorialStatItem("${String.format("%.1f", deliveredKg)} kg", "Delivered\nWeight (kg)", highlighted = true),
+                    EditorialStatItem("${impact?.completedRescuesCount ?: 0}", "Delivered\nHandoffs")
                 )
             )
 
-            // Dual-Channel Confirmed Breakdown
+            // Delivered vs In-Progress Breakdown
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(16.dp),
@@ -108,9 +170,10 @@ fun ImpactDashboardScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Dual-Channel & Pipeline Breakdown",
+                        text = "Delivered Breakdown by Pathway",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.semantics { heading() }
                     )
                     val completionFraction = ((impact?.claimCompletionRatePercent ?: 0.0) / 100.0)
@@ -121,19 +184,171 @@ fun ImpactDashboardScreen(
                         color = MaterialTheme.colorScheme.primary,
                         trackColor = MaterialTheme.colorScheme.primaryContainer
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    DetailRow("Direct Volunteer Confirmed", "${String.format("%.1f", impact?.directVolunteerConfirmedKg ?: 0.0)} kg")
-                    DetailRow("NGO Channel Confirmed", "${String.format("%.1f", impact?.ngoConfirmedKg ?: 0.0)} kg")
+                    Text(
+                        text = "Claim completion rate: ${(impact?.claimCompletionRatePercent ?: 0.0).toInt()}% • Median claim time: ${String.format("%.0f", impact?.medianClaimMinutes ?: 0.0)} min",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    DetailRow("Delivered — Direct Volunteer", "${String.format("%.1f", impact?.directVolunteerConfirmedKg ?: 0.0)} kg")
+                    DetailRow("Delivered — Organization / NGO", "${String.format("%.1f", impact?.ngoConfirmedKg ?: 0.0)} kg")
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                    DetailRow("Allocated (Claimed)", "${String.format("%.1f", impact?.allocatedKg ?: 0.0)} kg")
-                    DetailRow("Collected in Transit", "${String.format("%.1f", impact?.collectedKg ?: 0.0)} kg")
-                    DetailRow("Delivered (Awaiting Confirm)", "${String.format("%.1f", impact?.deliveredKg ?: 0.0)} kg")
-                    DetailRow("Conversion Benchmark", "${impact?.configuredKgPerMeal ?: 0.4} kg / meal (Estimate)")
+                    Text(
+                        text = "In-progress (excluded from delivered total)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    DetailRow("Requested / Allocated", "${String.format("%.1f", impact?.allocatedKg ?: 0.0)} kg")
+                    DetailRow("Pickup in Progress", "${String.format("%.1f", impact?.collectedKg ?: 0.0)} kg")
+                    DetailRow("Expired / Cancelled Excluded", "${impact?.expiredDonationsCount ?: 0} expired • ${impact?.rejectedDonationsCount ?: 0} rejected")
                 }
             }
 
-            SafetyDisclaimerCard(compact = true)
+            // Units & Estimation Method Note (FR-25)
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(16.dp),
+                border = CardDefaults.outlinedCardBorder().copy(
+                    brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(
+                            Icons.Default.Calculate,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Units & Estimation Method",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                    }
+                    Text(
+                        text = "• Primary unit: kilograms (kg) logged at handoff confirmation.\n" +
+                            "• Estimated meals = delivered kg ÷ ${String.format("%.2f", kgPerMeal)} kg per meal (configured benchmark).\n" +
+                            "• Only DELIVERED records are counted. Drafts, open requests, expired, and cancelled listings are excluded.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 18.sp
+                    )
+                }
+            }
+
+            // Honest SDG Alignment Card (§20, §21 — NO unvalidated CO2/emissions claims)
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(16.dp),
+                border = CardDefaults.outlinedCardBorder().copy(
+                    brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "UN SDG Alignment (Scope Note)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    SdgAlignmentRow(
+                        code = "SDG 2",
+                        title = "Zero Hunger",
+                        description = "Supports local redistribution of edible surplus food to community organizations and eligible individuals."
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    SdgAlignmentRow(
+                        code = "SDG 12",
+                        title = "Responsible Consumption & Production",
+                        description = "Helps reduce avoidable edible food waste through time-bounded listing, matching, and handoff tracking."
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    SdgAlignmentRow(
+                        code = "SDG 13",
+                        title = "Climate Action — Indirect relevance only",
+                        description = "Reducing wasted food can indirectly lower upstream waste impacts. FoodBridge does not calculate or claim unvalidated CO₂ or emissions savings."
+                    )
+                }
+            }
+
+            // Honest Platform Disclaimer
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(14.dp),
+                border = CardDefaults.outlinedCardBorder().copy(
+                    brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Shield,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "FoodBridge coordinates listings and handoffs; it does not certify food safety or conduct guaranteed background checks. Donors and recipients remain responsible for inspecting food at handover.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        lineHeight = 17.sp
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun SdgAlignmentRow(
+    code: String,
+    title: String,
+    description: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(
+                text = code,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 17.sp
+            )
         }
     }
 }
@@ -223,7 +438,7 @@ fun NotificationsScreen(
                             }
                             Text(notif.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                text = "${notif.badge} • ${TimeUtils.formatShortDisplay(notif.timestamp)}",
+                                text = "Simulated alert • ${TimeUtils.formatShortDisplay(notif.timestamp)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -377,6 +592,35 @@ fun ProfileSettingsScreen(
                 }
             }
 
+            // Privacy & Consent Notice (FR-13)
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(14.dp),
+                border = CardDefaults.outlinedCardBorder().copy(
+                    brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Privacy & consent: exact personal addresses and phone numbers are never shown in a public directory. Individual recipient details are shared only with authorized task participants during active handoffs.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        lineHeight = 17.sp
+                    )
+                }
+            }
+
             // Compliance Reminder
             FoodBridgeLegalComplianceCard(
                 donorCategory = session?.donorCategory ?: if (RetrofitClient.userRole == "INDIVIDUAL") "INDIVIDUAL" else "BUSINESS"
@@ -401,9 +645,10 @@ fun ProfileSettingsScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             listOf(
-                                "INDIVIDUAL" to "Household",
-                                "DONOR" to "Business",
-                                "RECIPIENT" to "NGO / Shelter",
+                                "INDIVIDUAL" to "Household Donor",
+                                "DONOR" to "Business Donor",
+                                "RECIPIENT" to "Org Recipient",
+                                "INDIVIDUAL_RECIPIENT" to "Individual Recipient",
                                 "VOLUNTEER" to "Volunteer",
                                 "ADMIN" to "Admin"
                             ).forEach { (role, label) ->
@@ -449,7 +694,7 @@ fun ProfileSettingsScreen(
                             text = if (isOnline) "ONLINE" else "STANDBY",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (isOnline) SuccessGreen else MaterialTheme.colorScheme.tertiary
+                            color = if (isOnline) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
                         )
                     }
                     OutlinedTextField(
@@ -470,7 +715,7 @@ fun ProfileSettingsScreen(
                             scope.launch {
                                 val ok = FoodBridgeRepository.checkBackendConnection()
                                 isCheckingConnection = false
-                                connectionStatusText = if (ok) "Connected to FastAPI server cleanly." else "Unable to reach $serverUrl"
+                                connectionStatusText = if (ok) "Connected to server cleanly." else "Unable to reach $serverUrl"
                             }
                         }
                     )
