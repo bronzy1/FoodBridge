@@ -218,11 +218,14 @@ class AuthViewModel(
                             "DONOR" -> "BUSINESS"
                             else -> null
                         }
-                    val needsOrg = normalizedRole == "DONOR" || normalizedRole == "RECIPIENT" || normalizedRole == "VOLUNTEER"
+                    val isIndividualRecipient = role.equals("INDIVIDUAL_RECIPIENT", ignoreCase = true)
+                    val needsOrg = !isIndividualRecipient &&
+                        (normalizedRole == "DONOR" || normalizedRole == "RECIPIENT" || normalizedRole == "VOLUNTEER")
+                    val resolvedRole = if (isIndividualRecipient) "INDIVIDUAL_RECIPIENT" else normalizedRole
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            authenticatedRole = normalizedRole,
+                            authenticatedRole = resolvedRole,
                             donorCategory = resolvedCategory,
                             needsOrgRegistration = needsOrg,
                             isDemoMode = false
@@ -296,8 +299,8 @@ class AuthViewModel(
         hasDeepFreeze: Boolean,
         acceptsNonVeg: Boolean,
         donorCategory: String = "BUSINESS",
-        latitude: Double = 9.9816,
-        longitude: Double = 76.2798
+        latitude: Double = 8.5022,
+        longitude: Double = 76.9522
     ) {
         val normalizedRole = role.uppercase()
         if (normalizedRole == "INDIVIDUAL") {
@@ -352,7 +355,7 @@ class AuthViewModel(
             put("address_line1", address.trim())
             put("city", "Thiruvananthapuram")
             put("state", "Kerala")
-            put("pincode", "682011")
+            put("pincode", "695034")
             put("latitude", latitude)
             put("longitude", longitude)
             put("contact_phone", phone.trim())

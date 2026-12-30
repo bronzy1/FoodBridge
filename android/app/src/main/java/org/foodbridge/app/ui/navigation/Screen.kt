@@ -23,7 +23,7 @@ data class BottomNavTab(
 object RoleNavigationConfig {
     fun homeRouteForRole(role: String): String = when (role.uppercase()) {
         "DONOR", "INDIVIDUAL" -> Screen.DonorHome.route
-        "RECIPIENT" -> Screen.RecipientHome.route
+        "RECIPIENT", "INDIVIDUAL_RECIPIENT" -> Screen.RecipientHome.route
         "VOLUNTEER" -> Screen.VolunteerTaskFeed.route
         "ADMIN" -> Screen.AdminDashboard.route
         else -> Screen.DonorHome.route
@@ -31,26 +31,26 @@ object RoleNavigationConfig {
 
     fun tabsForRole(role: String): List<BottomNavTab> = when (role.uppercase()) {
         "INDIVIDUAL" -> listOf(
-            BottomNavTab(Screen.DonorHome.route, "My Donations", Icons.Default.Dashboard),
-            BottomNavTab(Screen.CreateDonationCamera.route, "Donate Food", Icons.Default.AddCircleOutline),
-            BottomNavTab(Screen.ImpactDashboard.route, "Impact", Icons.Default.Analytics),
+            BottomNavTab(Screen.DonorHome.route, "Home", Icons.Default.Home),
+            BottomNavTab(Screen.CreateDonationCamera.route, "Donate", Icons.Default.AddCircleOutline),
+            BottomNavTab(Screen.ImpactDashboard.route, "Activity", Icons.Default.History),
             BottomNavTab(Screen.ProfileSettings.route, "Profile", Icons.Default.AccountCircle)
         )
         "DONOR" -> listOf(
-            BottomNavTab(Screen.DonorHome.route, "Listings", Icons.Default.Dashboard),
+            BottomNavTab(Screen.DonorHome.route, "Home", Icons.Default.Home),
             BottomNavTab(Screen.CreateDonationCamera.route, "Donate", Icons.Default.AddCircleOutline),
-            BottomNavTab(Screen.ImpactDashboard.route, "Impact", Icons.Default.Analytics),
+            BottomNavTab(Screen.ImpactDashboard.route, "Activity", Icons.Default.History),
             BottomNavTab(Screen.ProfileSettings.route, "Profile", Icons.Default.AccountCircle)
         )
-        "RECIPIENT" -> listOf(
-            BottomNavTab(Screen.RecipientHome.route, "My Claims", Icons.Default.Home),
-            BottomNavTab(Screen.AvailableFoodFeed.route, "Find Food", Icons.Default.Restaurant),
-            BottomNavTab(Screen.ImpactDashboard.route, "Impact", Icons.Default.Analytics),
+        "RECIPIENT", "INDIVIDUAL_RECIPIENT" -> listOf(
+            BottomNavTab(Screen.RecipientHome.route, "Home", Icons.Default.Home),
+            BottomNavTab(Screen.AvailableFoodFeed.route, "Discover", Icons.Default.Restaurant),
+            BottomNavTab(Screen.ImpactDashboard.route, "Activity", Icons.Default.History),
             BottomNavTab(Screen.ProfileSettings.route, "Profile", Icons.Default.AccountCircle)
         )
         "VOLUNTEER" -> listOf(
-            BottomNavTab(Screen.VolunteerTaskFeed.route, "Transport", Icons.Default.DeliveryDining),
-            BottomNavTab(Screen.ImpactDashboard.route, "Impact", Icons.Default.Analytics),
+            BottomNavTab(Screen.VolunteerTaskFeed.route, "Home", Icons.Default.DeliveryDining),
+            BottomNavTab(Screen.ImpactDashboard.route, "Activity", Icons.Default.History),
             BottomNavTab(Screen.ProfileSettings.route, "Profile", Icons.Default.AccountCircle)
         )
         "ADMIN" -> listOf(
@@ -99,7 +99,7 @@ sealed class Screen(val route: String, val title: String = "") {
         const val routePattern = "login?tab={tab}"
         fun createRoute(tab: Int = 0) = "login?tab=$tab"
     }
-    object RoleSelection : Screen("role_selection", "Select Role")
+    object RoleSelection : Screen("role_selection", "Choose Your Role")
     object OrgRegistration : Screen("org_registration", "Register Organization")
     object VolunteerRegistration : Screen("volunteer_registration", "Volunteer Onboarding")
     object VerificationPending : Screen("verification_pending", "Verification Status")
@@ -107,7 +107,7 @@ sealed class Screen(val route: String, val title: String = "") {
     // 7-11: Donor Flow
     object DonorHome : Screen("donor_home", "Donor Dashboard")
     object CreateDonationCamera : Screen("create_donation_camera", "Capture Food Photo")
-    object AIDraftAnalysis : Screen("ai_draft_analysis", "AI Food Extraction")
+    object AIDraftAnalysis : Screen("ai_draft_analysis", "Listing Draft Helper")
     object ConfirmDraft : Screen("confirm_draft", "Verify & Publish")
     object DonationDetail : Screen("donation_detail/{id}", "Donation Details") {
         fun createRoute(id: String) = "donation_detail/$id"
@@ -119,7 +119,7 @@ sealed class Screen(val route: String, val title: String = "") {
     object DonationDetailClaim : Screen("donation_detail_claim/{id}", "Review & Claim") {
         fun createRoute(id: String) = "donation_detail_claim/$id"
     }
-    object RankedOfferExplanation : Screen("ranked_offer_explanation/{id}", "Recommendation Reason") {
+    object RankedOfferExplanation : Screen("ranked_offer_explanation/{id}", "Match Explanation") {
         fun createRoute(id: String) = "ranked_offer_explanation/$id"
     }
     object PartialClaimSelector : Screen("partial_claim_selector/{id}", "Claim Quantity") {
@@ -128,7 +128,7 @@ sealed class Screen(val route: String, val title: String = "") {
     object PickupCoordination : Screen("pickup_coordination/{claimId}", "Coordinate Pickup") {
         fun createRoute(claimId: String) = "pickup_coordination/$claimId"
     }
-    object HandoverVerification : Screen("handover_verification/{claimId}", "Handover Inspection") {
+    object HandoverVerification : Screen("handover_verification/{claimId}", "Handoff Confirmation") {
         fun createRoute(claimId: String) = "handover_verification/$claimId"
     }
 
@@ -139,7 +139,7 @@ sealed class Screen(val route: String, val title: String = "") {
     }
 
     // 21-23: Shared Common Screens
-    object ImpactDashboard : Screen("impact_dashboard", "Impact Analytics")
+    object ImpactDashboard : Screen("impact_dashboard", "Activity & Impact")
     object Notifications : Screen("notifications", "Notifications")
     object ProfileSettings : Screen("profile_settings", "Settings")
 
