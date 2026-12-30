@@ -144,7 +144,8 @@ class DonorViewModelTest {
             packageExpiryDays: Int?,
             donorDropoffPossible: Boolean,
             latitude: Double,
-            longitude: Double
+            longitude: Double,
+            allowedPathways: String
         ): ApiResult<DonationDto> {
             lastLatitude = latitude
             lastLongitude = longitude

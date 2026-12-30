@@ -63,9 +63,9 @@ class AdminViewModelTest {
         assertEquals(40.0, vm.uiState.value.channelSummary.ngoDistribution.confirmedQuantity, 0.001)
         assertEquals(1, vm.uiState.value.volunteerQueue.size)
 
-        // Declining without notes rejected
+        // Declining without logged reason rejected (FR-24)
         vm.reviewVolunteer("vp-1", approved = false, notes = "no")
-        assertTrue(vm.uiState.value.errorMessage!!.contains("reviewer notes"))
+        assertTrue(vm.uiState.value.errorMessage!!.contains("logged reason"))
 
         // Short resolution note rejected
         vm.resolveSafetyFlag("sf-1", "ok")

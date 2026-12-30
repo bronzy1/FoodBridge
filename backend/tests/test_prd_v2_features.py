@@ -439,6 +439,132 @@ async def test_dual_pathways_privacy_escalation_trusted_verifier_and_honest_impa
 
 
 @pytest.mark.asyncio
+async def test_donor_edit_confirm_claim_and_cancel_notifications():
+    from backend.app.services.notifications import NotificationHub
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+        await conn.run_sync(Base.metadata.create_all)
+
+    now = datetime.now(timezone.utc)
+    NotificationHub._notifications_log.clear()
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        donor = await client.post("/api/v1/auth/register", json={
+            "phone_number": "+919847910001",
+            "password": "password123",
+            "full_name": "Anjali Menon",
+            "role": "DONOR",
+        })
+        donor_h = {"Authorization": f"Bearer {donor.json()['access_token']}"}
+        await client.post("/api/v1/organizations/", headers=donor_h, json={
+            "name": "Azad Bakery Palayam",
+            "org_type": "RESTAURANT",
+            "role_type": "DONOR",
+            "fssai_license_number": "11324007000199",
+            "address_line1": "University Road, Palayam",
+            "city": "Thiruvananthapuram",
+            "state": "Kerala",
+            "pincode": "695034",
+            "latitude": 8.5060,
+            "longitude": 76.9569,
+            "contact_phone": "+919847910001",
+        })
+
+        admin = await client.post("/api/v1/auth/register", json={
+            "phone_number": "+919847910002",
+            "password": "password123",
+            "full_name": "Admin Reviewer",
+            "role": "ADMIN",
+        })
+        admin_h = {"Authorization": f"Bearer {admin.json()['access_token']}"}
+
+        ind = await client.post("/api/v1/auth/register", json={
+            "phone_number": "+919847910003",
+            "password": "password123",
+            "full_name": "Meenu Suresh",
+            "role": "INDIVIDUAL_RECIPIENT",
+        })
+        ind_h = {"Authorization": f"Bearer {ind.json()['access_token']}"}
+        prof = (await client.post("/api/v1/individual-recipients/profile", headers=ind_h, json={
+            "approximate_area": "Kowdiar, Thiruvananthapuram",
+            "preferred_latitude": 8.5241,
+            "preferred_longitude": 76.9602,
+            "consent_accepted": True,
+        })).json()
+        await client.post(
+            f"/api/v1/admin/individual-recipients/{prof['id']}/review",
+            headers=admin_h,
+            json={"approved": True, "reason": "Verified for FR-06/FR-09 test"},
+        )
+
+        don = (await client.post("/api/v1/donations/draft", headers=donor_h, json={
+            "title": "Idiyappam & Kadala Packs",
+            "food_category": "COOKED_MEALS",
+            "veg_non_veg": "VEG",
+            "total_quantity": 8.0,
+            "unit": "PORTIONS",
+            "estimated_portions": 8,
+            "preparation_timestamp": now.isoformat(),
+            "consume_by_timestamp": (now + timedelta(hours=5)).isoformat(),
+            "pickup_start_timestamp": now.isoformat(),
+            "pickup_end_timestamp": (now + timedelta(hours=3)).isoformat(),
+            "storage_condition_declared": "AMBIENT",
+            "pickup_address": "Palayam, Thiruvananthapuram",
+            "latitude": 8.5060,
+            "longitude": 76.9569,
+            "allowed_pathways": "INDIVIDUAL",
+        })).json()
+        await client.post(
+            f"/api/v1/donations/{don['id']}/publish",
+            headers=donor_h,
+            json={"human_confirmed": True, "safety_checklist_passed": True},
+        )
+
+        claim = (await client.post(
+            f"/api/v1/individual-recipients/donations/{don['id']}/request",
+            headers=ind_h,
+            json={"claimed_quantity": 3.0, "claimed_portions": 3},
+        )).json()
+        assert claim["claim_status"] == "REQUESTED"
+
+        # Donor confirms request -> CONFIRMED
+        confirmed = await client.post(f"/api/v1/claims/{claim['id']}/confirm", headers=donor_h)
+        assert confirmed.status_code == 200
+        assert confirmed.json()["claim_status"] == "CONFIRMED"
+
+        # Donor edits listing (FR-06/FR-09) -> notifies affected recipient (in-memory + DB inbox)
+        NotificationHub._notifications_log.clear()
+        edited = await client.patch(f"/api/v1/donations/{don['id']}", headers=donor_h, json={
+            "title": "Idiyappam & Kadala Curry Packs (Updated)",
+            "additional_notes": "Pickup moved to side counter",
+            "edit_reason": "Clarified pickup desk",
+        })
+        assert edited.status_code == 200
+        assert edited.json()["title"] == "Idiyappam & Kadala Curry Packs (Updated)"
+        assert any(
+            n.get("recipient_phone") == "+919847910003" and n.get("category") == "DONATION_UPDATED"
+            for n in NotificationHub._notifications_log
+        )
+
+        # Donor cancels listing (FR-09) -> notifies affected recipient
+        NotificationHub._notifications_log.clear()
+        cancelled = await client.post(f"/api/v1/donations/{don['id']}/cancel", headers=donor_h, json={
+            "reason": "Container damaged before dispatch",
+        })
+        assert cancelled.status_code == 200
+        assert cancelled.json()["state"] == "CANCELLED"
+        assert any(
+            n.get("recipient_phone") == "+919847910003" and n.get("category") == "DONATION_CANCELLED"
+            for n in NotificationHub._notifications_log
+        )
+
+        inbox = (await client.get("/api/v1/notifications/", headers=ind_h)).json()
+        categories = {item["category"] for item in inbox}
+        assert {"CLAIM_CONFIRMED", "DONATION_UPDATED", "DONATION_CANCELLED"}.issubset(categories)
+
+
+@pytest.mark.asyncio
 async def test_thiruvananthapuram_seed_script_runs_cleanly():
     import backend.seed.seed_kerala_demo as seed_mod
     from backend.app.core import database as db_mod

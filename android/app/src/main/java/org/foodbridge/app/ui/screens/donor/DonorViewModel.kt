@@ -46,7 +46,8 @@ interface DonorGateway {
         packageExpiryDays: Int? = null,
         donorDropoffPossible: Boolean = false,
         latitude: Double = 8.5022,
-        longitude: Double = 76.9522
+        longitude: Double = 76.9522,
+        allowedPathways: String = "BOTH"
     ): ApiResult<DonationDto>
     fun cachedDonations(): List<DonationDto>
     fun cachedImpact(): ImpactMetricsDto
@@ -100,7 +101,8 @@ object RepositoryDonorGateway : DonorGateway {
         packageExpiryDays: Int?,
         donorDropoffPossible: Boolean,
         latitude: Double,
-        longitude: Double
+        longitude: Double,
+        allowedPathways: String
     ): ApiResult<DonationDto> = FoodBridgeRepository.createAndPublishDonationResult(
         title = title,
         foodCategory = foodCategory,
@@ -118,7 +120,8 @@ object RepositoryDonorGateway : DonorGateway {
         packageExpiryDays = packageExpiryDays,
         donorDropoffPossible = donorDropoffPossible,
         latitude = latitude,
-        longitude = longitude
+        longitude = longitude,
+        allowedPathways = allowedPathways
     )
 
     override fun cachedDonations(): List<DonationDto> =
@@ -400,7 +403,8 @@ class DonorViewModel(
         packageExpiryDays: Int? = null,
         donorDropoffPossible: Boolean = false,
         latitude: Double = 8.5022,
-        longitude: Double = 76.9522
+        longitude: Double = 76.9522,
+        allowedPathways: String = "BOTH"
     ) {
         val qty = portionsText.trim().toDoubleOrNull()
         val normalizedSource = foodSourceType.trim().uppercase()
@@ -455,7 +459,8 @@ class DonorViewModel(
                     packageExpiryDays = packageExpiryDays,
                     donorDropoffPossible = donorDropoffPossible,
                     latitude = latitude,
-                    longitude = longitude
+                    longitude = longitude,
+                    allowedPathways = allowedPathways
                 )
             ) {
                 is ApiResult.Success -> {

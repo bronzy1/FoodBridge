@@ -285,6 +285,85 @@ async def list_my_claims(
     return [_claim_to_response(c) for c in claims]
 
 
+@router.post("/{claim_id}/confirm", response_model=ClaimResponse)
+async def confirm_claim_request(
+    claim_id: str,
+    current_user: User = Depends(require_roles(["DONOR", "INDIVIDUAL", "ADMIN"])),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    PRD v2.0 §5/§7: Donor confirms a pending REQUESTED claim so pickup/volunteer
+    handoff can proceed cleanly to CONFIRMED.
+    """
+    res = await db.execute(select(DonationClaim).where(DonationClaim.id == claim_id))
+    claim = res.scalar_one_or_none()
+    if not claim:
+        raise HTTPException(status_code=404, detail="Claim not found.")
+
+    don_res = await db.execute(select(Donation).where(Donation.id == claim.donation_id))
+    donation = don_res.scalar_one_or_none()
+    if not donation:
+        raise HTTPException(status_code=404, detail="Parent donation not found.")
+
+    if current_user.role != "ADMIN":
+        org_res = await db.execute(select(Organization).where(Organization.owner_user_id == current_user.id))
+        owner_org = org_res.scalar_one_or_none()
+        owns_donation = (
+            donation.created_by_user_id == current_user.id
+            or (owner_org is not None and donation.donor_org_id == owner_org.id)
+        )
+        if not owns_donation:
+            raise HTTPException(status_code=403, detail="Only the donation owner or an admin may confirm this request.")
+
+    if claim.claim_status not in ("REQUESTED", "PENDING"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Claim in status '{claim.claim_status}' cannot be confirmed.",
+        )
+
+    prev_claim_status = claim.claim_status
+    claim.claim_status = "CONFIRMED"
+
+    await AuditLogger.log_status_event(
+        db=db,
+        entity_type="CLAIM",
+        entity_id=claim.id,
+        from_status=prev_claim_status,
+        to_status="CONFIRMED",
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        reason="Donor confirmed recipient request.",
+        is_simulated=bool(getattr(claim, "is_simulated", False)),
+    )
+
+    notify_user_id = claim.individual_recipient_user_id or claim.claimed_by_user_id
+    if notify_user_id:
+        u_res = await db.execute(select(User).where(User.id == notify_user_id))
+        u = u_res.scalar_one_or_none()
+        if u and u.phone_number:
+            NotificationHub.send_notification(
+                recipient_phone=u.phone_number,
+                title="Request Confirmed by Donor",
+                message=f"Your request for {claim.claimed_portions} portions of '{donation.title}' has been confirmed.",
+                category="CLAIM_CONFIRMED",
+                metadata={"claim_id": claim.id, "donation_id": donation.id},
+                user_id=u.id,
+            )
+            await NotificationHub.persist_notification(
+                db=db,
+                recipient_phone=u.phone_number,
+                title="Request Confirmed by Donor",
+                message=f"Your request for {claim.claimed_portions} portions of '{donation.title}' has been confirmed.",
+                category="CLAIM_CONFIRMED",
+                metadata={"claim_id": claim.id, "donation_id": donation.id},
+                user_id=u.id,
+            )
+
+    await db.commit()
+    await db.refresh(claim)
+    return _claim_to_response(claim, donation_title=donation.title)
+
+
 @router.post("/{claim_id}/verify-handover", response_model=ClaimResponse)
 async def verify_claim_handover(
     claim_id: str,

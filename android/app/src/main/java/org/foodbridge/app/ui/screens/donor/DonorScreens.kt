@@ -1709,7 +1709,8 @@ fun ConfirmDraftScreen(
                         packageExpiryDays = if (foodSourceType == "PACKAGED_UNOPENED") packageExpiryDaysText.toIntOrNull() else null,
                         donorDropoffPossible = donorDropoffPossible,
                         latitude = selectedLat,
-                        longitude = selectedLon
+                        longitude = selectedLon,
+                        allowedPathways = recipientPathway
                     )
                 }
             )

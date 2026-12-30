@@ -246,7 +246,7 @@ class PrdV2DomainAndMatcherTest {
         // Window too short for transit
         val tightWindow = ExplainableMatcher.evaluate(
             sampleDonation(lat = 8.5364, lon = 76.9687, pickupEndHours = 0.05, consumeByHours = 2.0),
-            recipient.copy(maxDistanceKm = 15.0),
+            recipient.copy(maxPickupDistanceKm = 15.0),
             nowMillis = fixedNow
         )
         assertFalse(tightWindow.eligible)

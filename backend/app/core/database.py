@@ -1,14 +1,53 @@
 import math
 from typing import AsyncGenerator
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base
 from backend.app.core.config import settings
 
+
+def _prepare_engine_url_and_args(raw_url: str):
+    """
+    Normalize hosted PostgreSQL URLs for asyncpg.
+
+    Supabase and Render Postgres require TLS. asyncpg uses `ssl`, not `sslmode`,
+    so convert `sslmode=...` and default to TLS when no ssl option is given.
+    """
+    if raw_url.startswith("postgres://"):
+        raw_url = "postgresql://" + raw_url[len("postgres://"):]
+    if raw_url.startswith("postgresql://"):
+        raw_url = "postgresql+asyncpg://" + raw_url[len("postgresql://"):]
+
+    url = make_url(raw_url)
+    if url.get_backend_name() != "postgresql":
+        return raw_url, {}
+
+    query = dict(url.query)
+    connect_args = {}
+    sslmode = query.pop("sslmode", None)
+    if sslmode and "ssl" not in query:
+        query["ssl"] = sslmode
+    if "ssl" not in query:
+        connect_args["ssl"] = "require"
+
+    # Transaction poolers (Supabase port 6543) do not support prepared statements.
+    if url.port == 6543:
+        connect_args["statement_cache_size"] = 0
+
+    if query != dict(url.query):
+        url = url.set(query=query)
+    return url.render_as_string(hide_password=False), connect_args
+
+
+_engine_url, _engine_connect_args = _prepare_engine_url_and_args(settings.DATABASE_URL)
+
 engine = create_async_engine(
-    settings.DATABASE_URL,
+    _engine_url,
     echo=False,
     future=True,
+    pool_pre_ping=True,
+    connect_args=_engine_connect_args,
 )
 
 AsyncSessionLocal = async_sessionmaker(

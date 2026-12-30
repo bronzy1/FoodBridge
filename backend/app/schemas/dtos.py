@@ -167,6 +167,20 @@ class DonationCancelRequest(BaseModel):
     reason: str = Field(..., min_length=3, description="Reason for cancelling the donation")
 
 
+class DonationUpdateRequest(BaseModel):
+    """FR-06 / FR-09: Partial edit for active or draft listings."""
+    title: Optional[str] = Field(None, min_length=2, max_length=200)
+    pickup_start_timestamp: Optional[datetime] = None
+    pickup_end_timestamp: Optional[datetime] = None
+    consume_by_timestamp: Optional[datetime] = None
+    storage_condition_declared: Optional[str] = None
+    pickup_address: Optional[str] = None
+    donor_dropoff_possible: Optional[bool] = None
+    allowed_pathways: Optional[str] = None
+    additional_notes: Optional[str] = None
+    edit_reason: str = Field("Donor updated listing details.", min_length=3)
+
+
 class DonationSafetyReportRequest(BaseModel):
     flag_type: str = Field("FOOD_SAFETY_CONCERN", min_length=3)
     severity: str = Field("HIGH")

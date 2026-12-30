@@ -9,6 +9,7 @@ DEFAULT_SQLITE_DB = BACKEND_DIR / "foodbridge.db"
 class Settings(BaseSettings):
     PROJECT_NAME: str = "FoodBridge"
     VERSION: str = "2.0.0"
+    ENVIRONMENT: str = "development"
     API_V1_STR: str = "/api/v1"
     DEFAULT_CITY: str = "Thiruvananthapuram"
     DEFAULT_STATE: str = "Kerala"
@@ -44,6 +45,8 @@ class Settings(BaseSettings):
     
     # Sandbox Notifications & Honesty Banner (FR-26)
     SANDBOX_SMS_MODE: bool = True
+    # Optional: seed labeled demo data on first startup when the database has no users
+    SEED_DEMO_ON_START: bool = False
     SIMULATED_DATA_BANNER: str = "SAMPLE / SIMULATED DATA"
     
     # CORS

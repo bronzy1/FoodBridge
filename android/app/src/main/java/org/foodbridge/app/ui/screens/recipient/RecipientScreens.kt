@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.foodbridge.app.core.location.GeocoderService
 import org.foodbridge.app.core.network.RetrofitClient
+import org.foodbridge.app.core.theme.LocalReducedMotion
 import org.foodbridge.app.core.util.TimeUtils
 import org.foodbridge.app.data.models.ClaimDto
 import org.foodbridge.app.data.models.RankedOfferDto

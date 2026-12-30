@@ -12,6 +12,10 @@ if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
+// Hosted backend URL baked into the app. Override with -PFOODBRIDGE_API_BASE_URL=... for local builds.
+val apiBaseUrl = (project.findProperty("FOODBRIDGE_API_BASE_URL") as String?)
+    ?: "https://foodbridge-backend.onrender.com/"
+
 android {
     namespace = "org.foodbridge.app"
     compileSdk = 34
@@ -20,8 +24,10 @@ android {
         applicationId = "org.foodbridge.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "2.0.0"
+
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -63,6 +69,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.8"

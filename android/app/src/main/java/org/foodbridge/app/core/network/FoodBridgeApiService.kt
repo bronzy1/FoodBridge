@@ -33,6 +33,15 @@ interface FoodBridgeApiService {
     @GET("api/v1/individual-recipients/profile/my")
     suspend fun getMyIndividualRecipientProfile(): Response<IndividualRecipientProfileDto>
 
+    @GET("api/v1/individual-recipients/offers")
+    suspend fun getIndividualOffers(): Response<List<RankedOfferDto>>
+
+    @POST("api/v1/individual-recipients/donations/{id}/request")
+    suspend fun requestDonationAsIndividual(
+        @Path("id") id: String,
+        @Body body: @JvmSuppressWildcards Map<String, Any>
+    ): Response<ClaimDto>
+
     @POST("api/v1/organizations/verification")
     suspend fun submitVerification(@Body body: Map<String, String>): Response<Map<String, Any>>
 
@@ -53,6 +62,12 @@ interface FoodBridgeApiService {
     suspend fun publishDonation(
         @Path("id") id: String,
         @Body body: @JvmSuppressWildcards Map<String, Boolean>
+    ): Response<DonationDto>
+
+    @PATCH("api/v1/donations/{id}")
+    suspend fun updateDonation(
+        @Path("id") id: String,
+        @Body body: @JvmSuppressWildcards Map<String, Any>
     ): Response<DonationDto>
 
     @POST("api/v1/donations/{id}/cancel")
@@ -94,6 +109,9 @@ interface FoodBridgeApiService {
 
     @GET("api/v1/claims/my")
     suspend fun listMyClaims(): Response<List<ClaimDto>>
+
+    @POST("api/v1/claims/{id}/confirm")
+    suspend fun confirmClaimRequest(@Path("id") id: String): Response<ClaimDto>
 
     @POST("api/v1/claims/{id}/verify-handover")
     suspend fun verifyHandover(
@@ -189,6 +207,35 @@ interface FoodBridgeApiService {
 
     @GET("api/v1/admin/channels/summary")
     suspend fun getAdminChannelSummary(): Response<ChannelSummaryDto>
+
+    @GET("api/v1/admin/individual-recipients/queue")
+    suspend fun listIndividualRecipientQueue(
+        @Query("status_filter") statusFilter: String? = null
+    ): Response<List<Map<String, Any>>>
+
+    @POST("api/v1/admin/individual-recipients/{id}/review")
+    suspend fun reviewIndividualRecipient(
+        @Path("id") id: String,
+        @Body body: @JvmSuppressWildcards Map<String, Any>
+    ): Response<Map<String, Any>>
+
+    @POST("api/v1/admin/donations/{id}/flag")
+    suspend fun adminFlagDonation(
+        @Path("id") id: String,
+        @Body body: @JvmSuppressWildcards Map<String, Any>
+    ): Response<Map<String, Any>>
+
+    @POST("api/v1/admin/tasks/{id}/reassign")
+    suspend fun adminReassignTask(
+        @Path("id") id: String,
+        @Body body: @JvmSuppressWildcards Map<String, Any>
+    ): Response<Map<String, Any>>
+
+    @GET("api/v1/admin/status-events")
+    suspend fun listStatusEvents(): Response<List<StatusEventDto>>
+
+    @GET("api/v1/admin/actions")
+    suspend fun listAdminActions(): Response<List<Map<String, Any>>>
 
     @GET("api/v1/admin/audit-logs")
     suspend fun listAuditLogs(): Response<List<Map<String, Any>>>

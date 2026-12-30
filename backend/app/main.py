@@ -2,9 +2,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func, select
 from backend.app.core.config import settings
-from backend.app.core.database import engine, Base, migrate_schema_if_needed
+from backend.app.core.database import AsyncSessionLocal, engine, Base, migrate_schema_if_needed
 import backend.app.models.entities  # Ensure all models are registered
+from backend.app.models.entities import User
 
 # Import routers
 from backend.app.api.v1.auth import router as auth_router
@@ -20,13 +22,26 @@ from backend.app.api.v1.distributions import router as distributions_router
 from backend.app.api.v1.individual_recipients import router as individual_recipient_router
 
 
+DEV_JWT_SECRET = "foodbridge-super-secret-jwt-key-for-development-2026-kerala"
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if settings.ENVIRONMENT.lower() == "production" and settings.JWT_SECRET == DEV_JWT_SECRET:
+        raise RuntimeError("JWT_SECRET must be set to a strong private value in production.")
     settings.uploads_path.mkdir(parents=True, exist_ok=True)
     # Create tables on startup and apply idempotent schema migrations
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(migrate_schema_if_needed)
+
+    if settings.SEED_DEMO_ON_START:
+        async with AsyncSessionLocal() as session:
+            user_count = (await session.execute(select(func.count(User.id)))).scalar() or 0
+        if user_count == 0:
+            # Imported here to keep startup imports light and avoid a cycle with seed setup.
+            from backend.seed.seed_kerala_demo import run_kerala_demo
+            await run_kerala_demo()
     yield
 
 

@@ -1,0 +1,16 @@
+# Local backend secrets and runtime data must never enter the image
+backend/.env
+backend/foodbridge.db
+backend/uploads
+backend/venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+
+# Not needed by the backend image
+android
+ALL APKs
+.git
+.gradle
+*.apk
+*.pdf

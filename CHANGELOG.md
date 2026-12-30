@@ -2,6 +2,19 @@
 
 All notable changes to **FoodBridge** are documented in this file.
 
+## [2.0.0] - 2026-12-30
+
+### Added
+- **PRD v2.0 Alignment**: Dual recipient pathways (`ORGANIZATION`, `INDIVIDUAL`, `BOTH`), private `IndividualRecipientProfile` with consent and no public directory, task-scoped privacy masking, trusted-verifier handoff confirmation, failed-delivery escalation and reassignment, and unified PRD v2.0 status lifecycle.
+- **Explainable Rules-Based Matching**: Hard eligibility gates plus deterministic 35/30/25/10 weighted scoring (pickup feasibility, urgency, quantity/capacity fit, recipient preference) with transparent per-factor breakdown; explicitly labeled as rules-based, not AI.
+- **Backend APIs**: Individual recipient offers and requests, editable donations (`PATCH /api/v1/donations/{id}`), claim confirmation, donor edit/cancel notifications, admin individual-recipient review queue, donation flagging, task reassignment, status events, and admin actions.
+- **Android UI**: PRD v2.0 Warm Ivory / Forest Green / Sage / Harvest / Charcoal palette with accessible dark mode, Home / Discover / Activity / Profile bottom tabs, individual recipient onboarding and offer flow, donor edit/cancel, admin review/override actions, `1.35x` font-scale tolerance, reduced motion, and Malayalam starter strings.
+- **Release Build**: Bumped Android version to `2.0.0` (`versionCode = 6`) and built signed release APK `ALL APKs/FoodBridge-v2.0.apk` and `FoodBridge.apk`.
+
+### Verified
+- Backend `pytest` suite: **27/27** passing (including PRD v2.0 feature tests).
+- Android unit tests: **66/66** passing (`testDebugUnitTest`).
+
 ## [0.5.0] - 2026-11-30
 
 ### Added

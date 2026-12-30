@@ -1,6 +1,7 @@
 package org.foodbridge.app.core.session
 
 import android.content.Context
+import org.foodbridge.app.BuildConfig
 import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -186,7 +187,7 @@ class SessionManager(
     }
 
     companion object {
-        const val DEFAULT_BASE_URL = "http://10.0.2.2:8000/"
+        val DEFAULT_BASE_URL: String = normalizeBaseUrl(BuildConfig.API_BASE_URL)
         const val THEME_SYSTEM = "SYSTEM"
         const val THEME_LIGHT = "LIGHT"
         const val THEME_DARK = "DARK"

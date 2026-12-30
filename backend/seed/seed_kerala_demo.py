@@ -28,6 +28,12 @@ from backend.app.services.rescue_engine import RescuePriorityEngine
 
 
 async def reset_database():
+    # Guard against wiping hosted PostgreSQL databases by accident.
+    if engine.dialect.name != "sqlite" and os.getenv("ALLOW_DATABASE_RESET") != "1":
+        raise SystemExit(
+            "Refusing to reset a non-SQLite database. "
+            "Set ALLOW_DATABASE_RESET=1 only when you intend to replace all hosted data."
+        )
     print("🧹 [SAMPLE / SIMULATED DATA] Dropping and recreating tables...")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)

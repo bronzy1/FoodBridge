@@ -24,6 +24,7 @@ from backend.app.schemas.dtos import (
     DonationCreateDraftRequest,
     DonationConfirmPublishRequest,
     DonationSafetyReportRequest,
+    DonationUpdateRequest,
     DonationResponse,
     PhotoUploadResponse,
     SafetyFlagResponse,
@@ -402,6 +403,171 @@ async def confirm_and_publish_donation(
     return _to_donation_response(donation, is_owner_or_admin=True)
 
 
+async def _notify_affected_claim_participants(
+    db: AsyncSession,
+    donation: Donation,
+    title: str,
+    message: str,
+    category: str,
+) -> int:
+    """FR-09: Notify active claimers, individual recipients, and volunteers affected by donor edits/cancellation."""
+    claims_res = await db.execute(
+        select(DonationClaim).where(
+            DonationClaim.donation_id == donation.id,
+            DonationClaim.claim_status.notin_(["CANCELLED", "DELIVERED", "DISTRIBUTED", "REJECTED"]),
+        )
+    )
+    affected_claims = claims_res.scalars().all()
+    user_ids = set()
+    for c in affected_claims:
+        if c.claimed_by_user_id:
+            user_ids.add(c.claimed_by_user_id)
+        if c.individual_recipient_user_id:
+            user_ids.add(c.individual_recipient_user_id)
+        if c.volunteer_user_id:
+            user_ids.add(c.volunteer_user_id)
+    if not user_ids:
+        return 0
+    users_res = await db.execute(select(User).where(User.id.in_(list(user_ids))))
+    users = users_res.scalars().all()
+    notified = 0
+    for u in users:
+        if u.phone_number:
+            NotificationHub.send_notification(
+                recipient_phone=u.phone_number,
+                title=title,
+                message=message,
+                category=category,
+                metadata={"donation_id": donation.id},
+                user_id=u.id,
+            )
+            await NotificationHub.persist_notification(
+                db=db,
+                recipient_phone=u.phone_number,
+                title=title,
+                message=message,
+                category=category,
+                metadata={"donation_id": donation.id},
+                user_id=u.id,
+            )
+            notified += 1
+    return notified
+
+
+@router.patch("/{donation_id}", response_model=DonationResponse)
+async def update_donation_listing(
+    donation_id: str,
+    req: DonationUpdateRequest,
+    current_user: User = Depends(require_roles(["DONOR", "INDIVIDUAL", "ADMIN"])),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    FR-06 / FR-09: Donor edits allowed on draft or active listings.
+    Validates timestamps/storage/pathway and notifies affected participants.
+    """
+    res = await db.execute(select(Donation).where(Donation.id == donation_id))
+    donation = res.scalar_one_or_none()
+    if not donation:
+        raise HTTPException(status_code=404, detail="Donation not found.")
+
+    await _assert_donation_owner(donation, current_user, db)
+
+    if donation.state in ("DELIVERED", "EXPIRED", "CANCELLED"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot edit a donation in terminal state '{donation.state}'.",
+        )
+
+    changed_fields: List[str] = []
+    if req.title is not None:
+        donation.title = req.title.strip()
+        changed_fields.append("title")
+    if req.storage_condition_declared is not None:
+        sc = req.storage_condition_declared.strip().upper()
+        if sc not in ALLOWED_STORAGE_CONDITIONS:
+            raise HTTPException(status_code=400, detail=f"Invalid storage condition '{sc}'.")
+        donation.storage_condition_declared = sc
+        changed_fields.append("storage_condition_declared")
+    if req.allowed_pathways is not None:
+        pw = req.allowed_pathways.strip().upper()
+        if pw not in ALLOWED_PATHWAYS:
+            raise HTTPException(status_code=400, detail=f"Invalid allowed_pathways '{pw}'. Allowed: {sorted(ALLOWED_PATHWAYS)}.")
+        donation.allowed_pathways = pw
+        changed_fields.append("allowed_pathways")
+    if req.pickup_address is not None:
+        donation.pickup_address = req.pickup_address.strip()
+        changed_fields.append("pickup_address")
+    if req.donor_dropoff_possible is not None:
+        donation.donor_dropoff_possible = req.donor_dropoff_possible
+        changed_fields.append("donor_dropoff_possible")
+    if req.additional_notes is not None:
+        donation.additional_notes = req.additional_notes.strip()
+        changed_fields.append("additional_notes")
+    if req.pickup_start_timestamp is not None:
+        donation.pickup_start_timestamp = req.pickup_start_timestamp
+        changed_fields.append("pickup_start_timestamp")
+    if req.pickup_end_timestamp is not None:
+        donation.pickup_end_timestamp = req.pickup_end_timestamp
+        changed_fields.append("pickup_end_timestamp")
+    if req.consume_by_timestamp is not None:
+        donation.consume_by_timestamp = req.consume_by_timestamp
+        changed_fields.append("consume_by_timestamp")
+
+    # Validate updated window ordering
+    p_start = donation.pickup_start_timestamp
+    p_end = donation.pickup_end_timestamp
+    c_by = donation.consume_by_timestamp
+    if p_start and p_end and c_by:
+        ps = p_start if p_start.tzinfo else p_start.replace(tzinfo=timezone.utc)
+        pe = p_end if p_end.tzinfo else p_end.replace(tzinfo=timezone.utc)
+        cb = c_by if c_by.tzinfo else c_by.replace(tzinfo=timezone.utc)
+        if pe <= ps:
+            raise HTTPException(status_code=400, detail="pickup_end_timestamp must be after pickup_start_timestamp.")
+        if cb <= ps:
+            raise HTTPException(status_code=400, detail="consume_by_timestamp must be after pickup_start_timestamp.")
+
+    if not changed_fields:
+        raise HTTPException(status_code=400, detail="No editable fields provided.")
+
+    await AuditLogger.log_status_event(
+        db=db,
+        entity_type="DONATION",
+        entity_id=donation.id,
+        from_status=donation.state,
+        to_status=donation.state,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        reason=f"Edited {', '.join(changed_fields)}: {req.edit_reason.strip()}",
+        metadata_json={"changed_fields": changed_fields},
+        is_simulated=bool(getattr(donation, "is_simulated", False)),
+    )
+
+    trace_res = await db.execute(select(DonationTraceability).where(DonationTraceability.donation_id == donation.id))
+    trace = trace_res.scalar_one_or_none()
+    if trace:
+        log = list(trace.full_trace_log or [])
+        log.append({
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "event": "DONATION_UPDATED",
+            "actor_id": current_user.id,
+            "changed_fields": changed_fields,
+            "reason": req.edit_reason.strip(),
+        })
+        trace.full_trace_log = log
+
+    await _notify_affected_claim_participants(
+        db=db,
+        donation=donation,
+        title="Donation Updated",
+        message=f"Listing '{donation.title}' was updated ({', '.join(changed_fields)}): {req.edit_reason.strip()}",
+        category="DONATION_UPDATED",
+    )
+
+    await db.commit()
+    await db.refresh(donation)
+    return _to_donation_response(donation, is_owner_or_admin=True)
+
+
 @router.post("/{donation_id}/cancel", response_model=DonationResponse)
 async def cancel_donation(
     donation_id: str,
@@ -449,6 +615,14 @@ async def cancel_donation(
             "reason": req.reason.strip(),
         })
         trace.full_trace_log = log
+
+    await _notify_affected_claim_participants(
+        db=db,
+        donation=donation,
+        title="Donation Cancelled",
+        message=f"Listing '{donation.title}' was cancelled: {req.reason.strip()}",
+        category="DONATION_CANCELLED",
+    )
 
     await db.commit()
     await db.refresh(donation)
