@@ -2,6 +2,203 @@ package org.foodbridge.app.data.models
 
 import com.google.gson.annotations.SerializedName
 
+object RecipientPathways {
+    const val ORGANIZATION = "ORGANIZATION"
+    const val INDIVIDUAL = "INDIVIDUAL"
+    const val BOTH = "BOTH"
+
+    val ALL = setOf(ORGANIZATION, INDIVIDUAL, BOTH)
+
+    fun normalize(raw: String?): String = when (raw?.trim()?.uppercase()) {
+        ORGANIZATION, "NGO", "NGO_DISTRIBUTION" -> ORGANIZATION
+        INDIVIDUAL, "INDIVIDUAL_RECIPIENT", "DIRECT_INDIVIDUAL" -> INDIVIDUAL
+        BOTH -> BOTH
+        else -> BOTH
+    }
+
+    fun allows(allowedPathways: String?, recipientPathway: String?): Boolean {
+        val allowed = normalize(allowedPathways)
+        val recipient = normalize(recipientPathway)
+        return when (allowed) {
+            BOTH -> true
+            ORGANIZATION -> recipient == ORGANIZATION
+            INDIVIDUAL -> recipient == INDIVIDUAL
+            else -> false
+        }
+    }
+
+    fun displayLabel(raw: String?): String = when (normalize(raw)) {
+        ORGANIZATION -> "Organization"
+        INDIVIDUAL -> "Individual"
+        else -> "Both"
+    }
+}
+
+object ListingStatus {
+    const val DRAFT = "DRAFT"
+    const val AVAILABLE = "AVAILABLE"
+    const val REQUESTED = "REQUESTED"
+    const val CONFIRMED = "CONFIRMED"
+    const val PICKUP_IN_PROGRESS = "PICKUP_IN_PROGRESS"
+    const val DELIVERED = "DELIVERED"
+    const val EXPIRED = "EXPIRED"
+    const val CANCELLED = "CANCELLED"
+    const val FLAGGED = "FLAGGED"
+
+    val ALL = setOf(
+        DRAFT,
+        AVAILABLE,
+        REQUESTED,
+        CONFIRMED,
+        PICKUP_IN_PROGRESS,
+        DELIVERED,
+        EXPIRED,
+        CANCELLED,
+        FLAGGED
+    )
+
+    val TERMINAL = setOf(DELIVERED, EXPIRED, CANCELLED)
+
+    val REQUESTABLE = setOf(AVAILABLE, "PARTIALLY_CLAIMED")
+
+    fun normalize(raw: String?): String = when (raw?.trim()?.uppercase()) {
+        DRAFT -> DRAFT
+        AVAILABLE, "PARTIALLY_CLAIMED" -> AVAILABLE
+        REQUESTED, "CLAIMED" -> REQUESTED
+        CONFIRMED, "PICKUP_SCHEDULED", "ASSIGNED" -> CONFIRMED
+        PICKUP_IN_PROGRESS, "COLLECTED", "IN_TRANSIT", "PICKED_UP" -> PICKUP_IN_PROGRESS
+        DELIVERED, "DISTRIBUTED", "COMPLETED" -> DELIVERED
+        EXPIRED -> EXPIRED
+        CANCELLED, "CANCELED" -> CANCELLED
+        FLAGGED, "REJECTED", "FAILED" -> FLAGGED
+        else -> AVAILABLE
+    }
+
+    fun displayLabel(raw: String?): String = when (normalize(raw)) {
+        DRAFT -> "Draft"
+        AVAILABLE -> "Available"
+        REQUESTED -> "Requested"
+        CONFIRMED -> "Confirmed"
+        PICKUP_IN_PROGRESS -> "Pickup in progress"
+        DELIVERED -> "Delivered"
+        EXPIRED -> "Expired"
+        CANCELLED -> "Cancelled"
+        FLAGGED -> "Flagged"
+        else -> raw?.replace('_', ' ') ?: "Unknown"
+    }
+
+    fun isTerminal(raw: String?): Boolean = normalize(raw) in TERMINAL
+
+    fun isRequestable(raw: String?): Boolean =
+        raw?.trim()?.uppercase() in REQUESTABLE
+}
+
+object PrivacyMasking {
+    fun maskPhone(phone: String?): String {
+        val cleaned = phone?.trim().orEmpty()
+        if (cleaned.isEmpty()) return "Hidden until confirmation"
+        val digits = cleaned.filter { it.isDigit() }
+        if (digits.length < 4) return "••••"
+        val suffix = digits.takeLast(4)
+        val prefix = if (cleaned.startsWith("+91")) "+91 " else ""
+        return "${prefix}••••••$suffix"
+    }
+
+    fun maskAddress(
+        approximateArea: String?,
+        exactAddress: String? = null,
+        isAuthorizedParticipant: Boolean = false
+    ): String {
+        if (isAuthorizedParticipant && !exactAddress.isNullOrBlank()) {
+            return exactAddress.trim()
+        }
+        val area = approximateArea?.trim().takeUnless { it.isNullOrEmpty() } ?: "Thiruvananthapuram"
+        return "$area (Exact address shared after confirmation)"
+    }
+
+    fun safeIndividualDisplayLabel(
+        profile: IndividualRecipientProfileDto,
+        isAuthorizedParticipant: Boolean = false
+    ): String = if (isAuthorizedParticipant) {
+        profile.displayAlias
+    } else {
+        "Eligible Household • ${profile.approximateArea}"
+    }
+
+    @Suppress("UNUSED_PARAMETER")
+    fun isVisibleInPublicDirectory(profile: IndividualRecipientProfileDto): Boolean = false
+}
+
+data class StatusEventDto(
+    @SerializedName("id") val id: String,
+    @SerializedName("entity_type") val entityType: String,
+    @SerializedName("entity_id") val entityId: String,
+    @SerializedName("from_status") val fromStatus: String? = null,
+    @SerializedName("to_status") val toStatus: String,
+    @SerializedName("actor_id") val actorId: String? = null,
+    @SerializedName("actor_role") val actorRole: String = "SYSTEM",
+    @SerializedName("reason") val reason: String? = null,
+    @SerializedName("is_simulated") val isSimulated: Boolean = true,
+    @SerializedName("created_at") val createdAt: String
+)
+
+data class HandoffConfirmationDto(
+    @SerializedName("id") val id: String,
+    @SerializedName("claim_id") val claimId: String,
+    @SerializedName("task_id") val taskId: String? = null,
+    @SerializedName("confirmed_by_role") val confirmedByRole: String,
+    @SerializedName("confirmed_by_name") val confirmedByName: String,
+    @SerializedName("verifier_type") val verifierType: String = "RECIPIENT",
+    @SerializedName("accepted") val accepted: Boolean,
+    @SerializedName("quantity_confirmed") val quantityConfirmed: Double = 0.0,
+    @SerializedName("temperature_celsius") val temperatureCelsius: Double? = null,
+    @SerializedName("notes") val notes: String? = null,
+    @SerializedName("failure_reason") val failureReason: String? = null,
+    @SerializedName("escalated_for_reassignment") val escalatedForReassignment: Boolean = false,
+    @SerializedName("is_simulated") val isSimulated: Boolean = true,
+    @SerializedName("confirmed_at") val confirmedAt: String
+)
+
+data class IndividualRecipientProfileDto(
+    @SerializedName("id") val id: String,
+    @SerializedName("user_id") val userId: String,
+    @SerializedName("display_alias") val displayAlias: String,
+    @SerializedName("eligibility_status") val eligibilityStatus: String = "PENDING",
+    @SerializedName("approximate_area") val approximateArea: String,
+    @SerializedName("latitude") val latitude: Double? = null,
+    @SerializedName("longitude") val longitude: Double? = null,
+    @SerializedName("household_size") val householdSize: Int = 1,
+    @SerializedName("dietary_preferences") val dietaryPreferences: List<String> = emptyList(),
+    @SerializedName("allergen_restrictions") val allergenRestrictions: List<String> = emptyList(),
+    @SerializedName("delivery_preferences") val deliveryPreferences: String = "MEDIATED_PICKUP",
+    @SerializedName("preferred_pickup_start_hour") val preferredPickupStartHour: Int? = null,
+    @SerializedName("preferred_pickup_end_hour") val preferredPickupEndHour: Int? = null,
+    @SerializedName("consent_accepted") val consentAccepted: Boolean = false,
+    @SerializedName("consent_version") val consentVersion: String = "v2.0",
+    @SerializedName("is_directory_visible") val isDirectoryVisible: Boolean = false,
+    @SerializedName("masked_phone") val maskedPhone: String? = null,
+    @SerializedName("masked_address") val maskedAddress: String? = null,
+    @SerializedName("is_simulated") val isSimulated: Boolean = true,
+    @SerializedName("created_at") val createdAt: String = ""
+) {
+    fun isEligible(): Boolean =
+        eligibilityStatus.uppercase() in setOf("ELIGIBLE", "VERIFIED")
+
+    fun maskedContactSummary(isAuthorizedParticipant: Boolean = false, exactPhone: String? = null): String {
+        val phone = if (isAuthorizedParticipant && !exactPhone.isNullOrBlank()) {
+            exactPhone
+        } else {
+            maskedPhone ?: "Hidden until confirmation"
+        }
+        val address = if (isAuthorizedParticipant && !maskedAddress.isNullOrBlank()) {
+            maskedAddress
+        } else {
+            PrivacyMasking.maskAddress(approximateArea, isAuthorizedParticipant = false)
+        }
+        return "$address • $phone"
+    }
+}
+
 data class TokenResponseDto(
     @SerializedName("access_token") val accessToken: String,
     @SerializedName("token_type") val tokenType: String,
@@ -80,7 +277,10 @@ data class DonationDto(
     @SerializedName("human_listing_confirmed") val humanListingConfirmed: Boolean,
     @SerializedName("additional_notes") val additionalNotes: String?,
     @SerializedName("photo_urls") val photoUrls: List<String>,
-    @SerializedName("created_at") val createdAt: String
+    @SerializedName("created_at") val createdAt: String,
+    @SerializedName("allowed_pathways") val allowedPathways: String = RecipientPathways.BOTH,
+    @SerializedName("is_simulated") val isSimulated: Boolean = true,
+    @SerializedName("status_events") val statusEvents: List<StatusEventDto> = emptyList()
 ) {
     fun foodSourceDisplayLabel(): String = when (foodSourceType.uppercase()) {
         "HOMEMADE" -> "Homemade"
@@ -88,6 +288,13 @@ data class DonationDto(
         "COMMERCIAL_PREPARED" -> "Commercial Kitchen"
         else -> foodSourceType.replace('_', ' ')
     }
+
+    fun normalizedStatus(): String = ListingStatus.normalize(state)
+
+    fun allowsPathway(recipientPathway: String): Boolean =
+        RecipientPathways.allows(allowedPathways, recipientPathway)
+
+    fun allowedPathwaysLabel(): String = RecipientPathways.displayLabel(allowedPathways)
 }
 
 data class SafetyFlagResponseDto(
@@ -109,7 +316,10 @@ data class RankedOfferDto(
     @SerializedName("estimated_transit_minutes") val estimatedTransitMinutes: Int,
     @SerializedName("explanation_text") val explanationText: String,
     @SerializedName("factor_breakdown") val factorBreakdown: Map<String, Double>,
-    @SerializedName("effective_weights") val effectiveWeights: Map<String, Double>
+    @SerializedName("effective_weights") val effectiveWeights: Map<String, Double>,
+    @SerializedName("matching_method_label") val matchingMethodLabel: String = "Rules-based matching",
+    @SerializedName("match_reasons") val matchReasons: List<String> = emptyList(),
+    @SerializedName("is_simulated") val isSimulated: Boolean = true
 )
 
 data class ClaimDto(
@@ -132,7 +342,11 @@ data class ClaimDto(
     @SerializedName("handover_verified_at") val handoverVerifiedAt: String? = null,
     @SerializedName("handover_accepted") val handoverAccepted: Boolean? = null,
     @SerializedName("rejection_reason") val rejectionReason: String? = null,
-    @SerializedName("created_at") val createdAt: String
+    @SerializedName("created_at") val createdAt: String,
+    @SerializedName("recipient_pathway") val recipientPathway: String = RecipientPathways.ORGANIZATION,
+    @SerializedName("individual_recipient_id") val individualRecipientId: String? = null,
+    @SerializedName("handoff_confirmation") val handoffConfirmation: HandoffConfirmationDto? = null,
+    @SerializedName("is_simulated") val isSimulated: Boolean = true
 )
 
 data class PhotoUploadResponseDto(
@@ -151,7 +365,8 @@ data class AIDraftExtractionDto(
     @SerializedName("suggested_portions") val suggestedPortions: Int,
     @SerializedName("advisory_notes") val advisoryNotes: String,
     @SerializedName("disclaimer") val disclaimer: String,
-    @SerializedName("extraction_source") val extractionSource: String = "LOCAL_FOOD_DETECTOR"
+    @SerializedName("extraction_source") val extractionSource: String = "LOCAL_FOOD_DETECTOR",
+    @SerializedName("is_human_verified_required") val isHumanVerifiedRequired: Boolean = true
 )
 
 data class ImpactMetricsDto(
@@ -173,7 +388,12 @@ data class ImpactMetricsDto(
     @SerializedName("confirmed_kg") val confirmedKg: Double = 0.0,
     @SerializedName("confirmed_meals_rescued") val confirmedMealsRescued: Int = 0,
     @SerializedName("direct_volunteer_confirmed_kg") val directVolunteerConfirmedKg: Double = 0.0,
-    @SerializedName("ngo_confirmed_kg") val ngoConfirmedKg: Double = 0.0
+    @SerializedName("ngo_confirmed_kg") val ngoConfirmedKg: Double = 0.0,
+    @SerializedName("is_simulated") val isSimulated: Boolean = true,
+    @SerializedName("measurement_unit") val measurementUnit: String = "kg",
+    @SerializedName("estimation_method") val estimationMethod: String = "Computed from DELIVERED records only; estimated meals = delivered_kg / configured_kg_per_meal (0.40 kg/meal).",
+    @SerializedName("delivered_records_only") val deliveredRecordsOnly: Boolean = true,
+    @SerializedName("sdg_notes") val sdgNotes: String = "Aligns with SDG 2 (Zero Hunger) and SDG 12 (Responsible Consumption & Production). Indirect relevance to SDG 13 (Climate Action) only; no unvalidated CO2 or emissions totals are asserted."
 )
 
 data class VolunteerProfileDto(
@@ -206,7 +426,10 @@ data class VolunteerRankedOfferDto(
     @SerializedName("recommended_max_portions") val recommendedMaxPortions: Int,
     @SerializedName("explanation_text") val explanationText: String,
     @SerializedName("factor_breakdown") val factorBreakdown: Map<String, Double> = emptyMap(),
-    @SerializedName("effective_weights") val effectiveWeights: Map<String, Double> = emptyMap()
+    @SerializedName("effective_weights") val effectiveWeights: Map<String, Double> = emptyMap(),
+    @SerializedName("matching_method_label") val matchingMethodLabel: String = "Rules-based matching",
+    @SerializedName("match_reasons") val matchReasons: List<String> = emptyList(),
+    @SerializedName("is_simulated") val isSimulated: Boolean = true
 )
 
 data class VolunteerTaskDto(
@@ -237,7 +460,14 @@ data class VolunteerTaskDto(
     @SerializedName("accepted_at") val acceptedAt: String? = null,
     @SerializedName("collected_at") val collectedAt: String? = null,
     @SerializedName("completed_at") val completedAt: String? = null,
-    @SerializedName("created_at") val createdAt: String? = null
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("recipient_pathway") val recipientPathway: String = RecipientPathways.ORGANIZATION,
+    @SerializedName("is_recipient_contact_masked") val isRecipientContactMasked: Boolean = false,
+    @SerializedName("masked_recipient_contact") val maskedRecipientContact: String? = null,
+    @SerializedName("failure_reason") val failureReason: String? = null,
+    @SerializedName("is_reassigned") val isReassigned: Boolean = false,
+    @SerializedName("is_simulated") val isSimulated: Boolean = true,
+    @SerializedName("status_events") val statusEvents: List<StatusEventDto> = emptyList()
 )
 
 data class RecipientGroupDto(

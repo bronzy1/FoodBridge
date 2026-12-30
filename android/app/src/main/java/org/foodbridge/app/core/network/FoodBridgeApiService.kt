@@ -24,6 +24,15 @@ interface FoodBridgeApiService {
     @GET("api/v1/organizations/my")
     suspend fun getMyOrganization(): Response<OrganizationDto>
 
+    // Private Individual Recipient profile (strictly self-scoped, NO public directory)
+    @POST("api/v1/individual-recipients/profile")
+    suspend fun registerIndividualRecipientProfile(
+        @Body body: @JvmSuppressWildcards Map<String, Any>
+    ): Response<IndividualRecipientProfileDto>
+
+    @GET("api/v1/individual-recipients/profile/my")
+    suspend fun getMyIndividualRecipientProfile(): Response<IndividualRecipientProfileDto>
+
     @POST("api/v1/organizations/verification")
     suspend fun submitVerification(@Body body: Map<String, String>): Response<Map<String, Any>>
 
@@ -115,6 +124,12 @@ interface FoodBridgeApiService {
 
     @POST("api/v1/volunteers/tasks/{id}/status")
     suspend fun updateVolunteerTaskStatus(
+        @Path("id") id: String,
+        @Body body: @JvmSuppressWildcards Map<String, Any>
+    ): Response<Map<String, Any>>
+
+    @POST("api/v1/volunteers/tasks/{id}/report-failed")
+    suspend fun escalateFailedVolunteerTask(
         @Path("id") id: String,
         @Body body: @JvmSuppressWildcards Map<String, Any>
     ): Response<Map<String, Any>>
