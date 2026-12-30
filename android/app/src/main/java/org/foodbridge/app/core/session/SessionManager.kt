@@ -15,7 +15,11 @@ data class UserSession(
     val organizationId: String? = null,
     val organizationName: String? = null,
     val verificationStatus: String? = null,
-    val isDemoOffline: Boolean = false
+    val isDemoOffline: Boolean = false,
+    val individualRecipientProfileId: String? = null,
+    val approximateArea: String? = null,
+    val consentAccepted: Boolean = false,
+    val isSimulated: Boolean = isDemoOffline
 )
 
 interface SessionStore {
@@ -112,6 +116,10 @@ class SessionManager(
         store.putString(KEY_ORG_NAME, session.organizationName)
         store.putString(KEY_VERIFICATION_STATUS, session.verificationStatus)
         store.putBoolean(KEY_IS_DEMO, session.isDemoOffline)
+        store.putString(KEY_INDIV_RECIP_PROFILE_ID, session.individualRecipientProfileId)
+        store.putString(KEY_APPROX_AREA, session.approximateArea)
+        store.putBoolean(KEY_CONSENT_ACCEPTED, session.consentAccepted)
+        store.putBoolean(KEY_IS_SIMULATED, session.isSimulated)
         _session.value = session
     }
 
@@ -169,7 +177,11 @@ class SessionManager(
             organizationId = store.getString(KEY_ORG_ID),
             organizationName = store.getString(KEY_ORG_NAME),
             verificationStatus = store.getString(KEY_VERIFICATION_STATUS),
-            isDemoOffline = store.getBoolean(KEY_IS_DEMO, false)
+            isDemoOffline = store.getBoolean(KEY_IS_DEMO, false),
+            individualRecipientProfileId = store.getString(KEY_INDIV_RECIP_PROFILE_ID),
+            approximateArea = store.getString(KEY_APPROX_AREA),
+            consentAccepted = store.getBoolean(KEY_CONSENT_ACCEPTED, false),
+            isSimulated = store.getBoolean(KEY_IS_SIMULATED, store.getBoolean(KEY_IS_DEMO, false))
         )
     }
 
@@ -188,6 +200,10 @@ class SessionManager(
         private const val KEY_ORG_NAME = "organization_name"
         private const val KEY_VERIFICATION_STATUS = "verification_status"
         private const val KEY_IS_DEMO = "is_demo_offline"
+        private const val KEY_INDIV_RECIP_PROFILE_ID = "individual_recipient_profile_id"
+        private const val KEY_APPROX_AREA = "approximate_area"
+        private const val KEY_CONSENT_ACCEPTED = "consent_accepted"
+        private const val KEY_IS_SIMULATED = "is_simulated"
         private const val KEY_BASE_URL = "api_base_url"
         private const val KEY_THEME_MODE = "ui_theme_mode"
         private const val KEY_REDUCED_MOTION = "ui_reduced_motion"
@@ -201,7 +217,11 @@ class SessionManager(
             KEY_ORG_ID,
             KEY_ORG_NAME,
             KEY_VERIFICATION_STATUS,
-            KEY_IS_DEMO
+            KEY_IS_DEMO,
+            KEY_INDIV_RECIP_PROFILE_ID,
+            KEY_APPROX_AREA,
+            KEY_CONSENT_ACCEPTED,
+            KEY_IS_SIMULATED
         )
 
         fun normalizeBaseUrl(raw: String): String {

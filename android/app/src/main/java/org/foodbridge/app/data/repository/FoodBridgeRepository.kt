@@ -19,6 +19,9 @@ import org.foodbridge.app.core.database.CachedTaskEntity
 import org.foodbridge.app.core.network.ApiResult
 import org.foodbridge.app.core.network.RetrofitClient
 import org.foodbridge.app.core.session.UserSession
+import org.foodbridge.app.core.util.ExplainableMatcher
+import org.foodbridge.app.core.util.ImpactCalculator
+import org.foodbridge.app.core.util.Validators
 import org.foodbridge.app.data.models.*
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -88,6 +91,14 @@ object FoodBridgeRepository {
     private val _channelSummary = MutableStateFlow(ChannelSummaryDto())
     val channelSummary: StateFlow<ChannelSummaryDto> = _channelSummary.asStateFlow()
 
+    // Strictly private profile for the signed-in INDIVIDUAL_RECIPIENT (NO public directory)
+    private val _individualRecipientProfile = MutableStateFlow<IndividualRecipientProfileDto?>(null)
+    val individualRecipientProfile: StateFlow<IndividualRecipientProfileDto?> =
+        _individualRecipientProfile.asStateFlow()
+
+    private val _statusEvents = MutableStateFlow<List<StatusEventDto>>(emptyList())
+    val statusEvents: StateFlow<List<StatusEventDto>> = _statusEvents.asStateFlow()
+
     @Volatile
     private var appContext: Context? = null
     @Volatile
@@ -106,18 +117,19 @@ object FoodBridgeRepository {
 
     private val _impactMetrics = MutableStateFlow(
         ImpactMetricsDto(
-            statusLabel = "KERALA RESCUE NETWORK",
-            totalKgRescued = 142.5,
-            estimatedMealsRescued = 356,
-            configuredKgPerMeal = 0.40,
-            claimCompletionRatePercent = 94.2,
-            medianClaimMinutes = 18.5,
-            activeDonationsCount = 3,
-            completedRescuesCount = 8,
+            statusLabel = ImpactCalculator.SAMPLE_STATUS_LABEL,
+            totalKgRescued = 0.0,
+            estimatedMealsRescued = 0,
+            configuredKgPerMeal = ImpactCalculator.DEFAULT_KG_PER_MEAL,
+            claimCompletionRatePercent = 0.0,
+            medianClaimMinutes = 0.0,
+            activeDonationsCount = 0,
+            completedRescuesCount = 0,
             expiredDonationsCount = 0,
             rejectedDonationsCount = 0,
-            participatingDonorsCount = 4,
-            participatingRecipientsCount = 5
+            participatingDonorsCount = 0,
+            participatingRecipientsCount = 0,
+            isSimulated = true
         )
     )
     val impactMetrics: StateFlow<ImpactMetricsDto> = _impactMetrics.asStateFlow()
@@ -168,7 +180,9 @@ object FoodBridgeRepository {
             humanListingConfirmed = true,
             additionalNotes = "Hot catering chafers. Prepared for wedding banquet.",
             photoUrls = listOf("https://storage.foodbridge.in/demo/kerala-biryani.jpg"),
-            createdAt = hoursFromNowIso(-1.5)
+            createdAt = hoursFromNowIso(-1.5),
+            allowedPathways = RecipientPathways.ORGANIZATION,
+            isSimulated = true
         )
 
         val don2 = DonationDto(
@@ -199,7 +213,9 @@ object FoodBridgeRepository {
             humanListingConfirmed = true,
             additionalNotes = "Freshly cooked batch from noon lunch service.",
             photoUrls = listOf("https://storage.foodbridge.in/demo/parotta-kurma.jpg"),
-            createdAt = hoursFromNowIso(-0.5)
+            createdAt = hoursFromNowIso(-0.5),
+            allowedPathways = RecipientPathways.BOTH,
+            isSimulated = true
         )
 
         val don3 = DonationDto(
@@ -230,7 +246,9 @@ object FoodBridgeRepository {
             humanListingConfirmed = true,
             additionalNotes = "Baked this morning. Sealed in food-grade kraft bags.",
             photoUrls = listOf("https://storage.foodbridge.in/demo/bakery-buns.jpg"),
-            createdAt = hoursFromNowIso(-3.0)
+            createdAt = hoursFromNowIso(-3.0),
+            allowedPathways = RecipientPathways.BOTH,
+            isSimulated = true
         )
 
         val don4 = DonationDto(
@@ -261,7 +279,9 @@ object FoodBridgeRepository {
             humanListingConfirmed = true,
             additionalNotes = "Traditional festival feast leftovers. Maintained above 65°C.",
             photoUrls = listOf("https://storage.foodbridge.in/demo/sadhya.jpg"),
-            createdAt = hoursFromNowIso(-1.0)
+            createdAt = hoursFromNowIso(-1.0),
+            allowedPathways = RecipientPathways.ORGANIZATION,
+            isSimulated = true
         )
 
         val don5 = DonationDto(
@@ -297,10 +317,45 @@ object FoodBridgeRepository {
             humanListingConfirmed = true,
             additionalNotes = "Prepared at home for family dinner, packed in clean stainless steel containers.",
             photoUrls = listOf("https://storage.foodbridge.in/demo/parotta-kurma.jpg"),
-            createdAt = hoursFromNowIso(-0.8)
+            createdAt = hoursFromNowIso(-0.8),
+            allowedPathways = RecipientPathways.INDIVIDUAL,
+            isSimulated = true
         )
 
-        _donations.value = listOf(don1, don2, don3, don4, don5)
+        val don6Delivered = DonationDto(
+            id = "don-006",
+            donorOrgId = "org-donor-002",
+            donorOrgName = "Sree Padmanabha Catering",
+            title = "Morning Idli & Sambar Batch (Delivered Sample)",
+            foodCategory = "COOKED_MEALS",
+            vegNonVeg = "VEG",
+            totalQuantity = 40.0,
+            availableQuantity = 0.0,
+            claimedQuantity = 40.0,
+            unit = "PORTIONS",
+            estimatedPortions = 40,
+            preparationTimestamp = hoursFromNowIso(-6.0),
+            consumeByTimestamp = hoursFromNowIso(-2.0),
+            pickupStartTimestamp = hoursFromNowIso(-5.5),
+            pickupEndTimestamp = hoursFromNowIso(-3.0),
+            storageConditionDeclared = "HEATED_WARMER",
+            allergensDeclared = emptyList(),
+            pickupAddress = "MG Road, Statue, Thiruvananthapuram 695001",
+            latitude = 8.4970,
+            longitude = 76.9490,
+            donorDropoffPossible = true,
+            state = ListingStatus.DELIVERED,
+            rescueRound = 1,
+            safetyFlagCount = 0,
+            humanListingConfirmed = true,
+            additionalNotes = "Sample completed rescue record used to demonstrate DELIVERED-only impact calculation.",
+            photoUrls = emptyList(),
+            createdAt = hoursFromNowIso(-6.0),
+            allowedPathways = RecipientPathways.BOTH,
+            isSimulated = true
+        )
+
+        _donations.value = listOf(don1, don2, don3, don4, don5, don6Delivered)
 
         // Seed Claims
         val claim1 = ClaimDto(
@@ -336,10 +391,81 @@ object FoodBridgeRepository {
             handoverVerifiedAt = null,
             handoverAccepted = null,
             rejectionReason = null,
-            createdAt = hoursFromNowIso(-0.8)
+            createdAt = hoursFromNowIso(-0.8),
+            recipientPathway = RecipientPathways.ORGANIZATION,
+            isSimulated = true
         )
 
-        _myClaims.value = listOf(claim1, claim2)
+        val claim3Delivered = ClaimDto(
+            id = "claim-003",
+            donationId = "don-006",
+            donationTitle = "Morning Idli & Sambar Batch (Delivered Sample)",
+            recipientOrgId = "org-recip-001",
+            recipientOrgName = "Karunalayam Trust, Pattom",
+            channelType = "NGO_DISTRIBUTION",
+            claimedQuantity = 40.0,
+            claimedPortions = 40,
+            collectedQuantity = 40.0,
+            deliveredQuantity = 40.0,
+            confirmedQuantity = 40.0,
+            claimStatus = ListingStatus.DELIVERED,
+            transportMode = "RECIPIENT_PICKUP",
+            estimatedPickupTime = hoursFromNowIso(-4.5),
+            pickupVerifiedAt = hoursFromNowIso(-4.3),
+            handoverVerifiedAt = hoursFromNowIso(-3.8),
+            handoverAccepted = true,
+            rejectionReason = null,
+            createdAt = hoursFromNowIso(-5.2),
+            recipientPathway = RecipientPathways.ORGANIZATION,
+            handoffConfirmation = HandoffConfirmationDto(
+                id = "ho-003",
+                claimId = "claim-003",
+                confirmedByRole = "RECIPIENT",
+                confirmedByName = "Fr. Mathews George",
+                verifierType = "RECIPIENT",
+                accepted = true,
+                quantityConfirmed = 40.0,
+                temperatureCelsius = 64.0,
+                notes = "Sample delivered handover confirmation.",
+                isSimulated = true,
+                confirmedAt = hoursFromNowIso(-3.8)
+            ),
+            isSimulated = true
+        )
+
+        _myClaims.value = listOf(claim1, claim2, claim3Delivered)
+
+        _impactMetrics.value = ImpactCalculator.computeFromRecords(
+            donations = _donations.value,
+            claims = _myClaims.value,
+            isSimulated = true,
+            statusLabel = ImpactCalculator.SAMPLE_STATUS_LABEL
+        )
+
+        _statusEvents.value = listOf(
+            StatusEventDto(
+                id = "evt-001",
+                entityType = "DONATION",
+                entityId = "don-006",
+                fromStatus = ListingStatus.PICKUP_IN_PROGRESS,
+                toStatus = ListingStatus.DELIVERED,
+                actorRole = "RECIPIENT",
+                reason = "Confirmed delivered by recipient verifier (sample data).",
+                isSimulated = true,
+                createdAt = hoursFromNowIso(-3.8)
+            ),
+            StatusEventDto(
+                id = "evt-002",
+                entityType = "DONATION",
+                entityId = "don-001",
+                fromStatus = ListingStatus.AVAILABLE,
+                toStatus = ListingStatus.REQUESTED,
+                actorRole = "RECIPIENT",
+                reason = "40 portions requested by Karunalayam Trust, Pattom.",
+                isSimulated = true,
+                createdAt = hoursFromNowIso(-1.0)
+            )
+        )
 
         // Seed Volunteer Tasks
         val task1 = VolunteerTaskDto(
@@ -513,6 +639,33 @@ object FoodBridgeRepository {
                 "id_document_type" to "AADHAAR_REF",
                 "service_radius_km" to 20.0
             )
+        )
+
+        // Strictly private demo profile for INDIVIDUAL_RECIPIENT persona (Meenu Suresh)
+        _individualRecipientProfile.value = IndividualRecipientProfileDto(
+            id = "indiv-recip-001",
+            userId = "user-indiv-recip-001",
+            displayAlias = "Eligible Household • Kowdiar",
+            eligibilityStatus = "ELIGIBLE",
+            approximateArea = "Kowdiar / Pattom, Thiruvananthapuram",
+            latitude = 8.5241,
+            longitude = 76.9602,
+            householdSize = 3,
+            dietaryPreferences = listOf("VEG"),
+            allergenRestrictions = emptyList(),
+            deliveryPreferences = "MEDIATED_PICKUP",
+            preferredPickupStartHour = 17,
+            preferredPickupEndHour = 20,
+            consentAccepted = true,
+            consentVersion = "v2.0",
+            isDirectoryVisible = false,
+            maskedPhone = PrivacyMasking.maskPhone("+919847054412"),
+            maskedAddress = PrivacyMasking.maskAddress(
+                approximateArea = "Kowdiar / Pattom, Thiruvananthapuram",
+                isAuthorizedParticipant = false
+            ),
+            isSimulated = true,
+            createdAt = hoursFromNowIso(-96.0)
         )
 
         _channelSummary.value = ChannelSummaryDto(
@@ -728,15 +881,30 @@ object FoodBridgeRepository {
                 verificationStatus = "VERIFIED",
                 isDemoOffline = true
             )
+            "INDIVIDUAL_RECIPIENT" -> UserSession(
+                accessToken = "demo-token-individual-recipient",
+                userId = "user-indiv-recip-001",
+                fullName = "Meenu Suresh",
+                role = "INDIVIDUAL_RECIPIENT",
+                organizationId = null,
+                organizationName = "Kowdiar / Pattom (Approximate area)",
+                verificationStatus = "ELIGIBLE",
+                isDemoOffline = true,
+                individualRecipientProfileId = "indiv-recip-001",
+                approximateArea = "Kowdiar / Pattom, Thiruvananthapuram",
+                consentAccepted = true,
+                isSimulated = true
+            )
             "ADMIN" -> UserSession(
                 accessToken = "demo-token-admin",
                 userId = "user-admin-001",
                 fullName = "Nithya Rajendran",
                 role = "ADMIN",
                 organizationId = "org-admin-001",
-                organizationName = "Kerala Food Safety Authority",
+                organizationName = "FoodBridge Review Desk, Thiruvananthapuram",
                 verificationStatus = "VERIFIED",
-                isDemoOffline = true
+                isDemoOffline = true,
+                isSimulated = true
             )
             else -> UserSession(
                 accessToken = "demo-token-donor",
@@ -755,10 +923,13 @@ object FoodBridgeRepository {
     suspend fun refreshDonationsResult(): ApiResult<List<DonationDto>> {
         val session = RetrofitClient.sessionManager.currentSession
         if (session?.isDemoOffline == true) {
-            val visible = if (session.role.equals("INDIVIDUAL", ignoreCase = true)) {
-                _donations.value.filter { it.donorType == "INDIVIDUAL" }
-            } else {
-                _donations.value
+            val visible = when (session.role.uppercase()) {
+                "INDIVIDUAL" -> _donations.value.filter { it.donorType == "INDIVIDUAL" }
+                "INDIVIDUAL_RECIPIENT" -> _donations.value.filter {
+                    it.allowsPathway(RecipientPathways.INDIVIDUAL) &&
+                        ListingStatus.normalize(it.state) == ListingStatus.AVAILABLE
+                }
+                else -> _donations.value
             }
             return ApiResult.Success(visible)
         }
@@ -1055,8 +1226,10 @@ object FoodBridgeRepository {
             suggestedQuantity = 120.0,
             suggestedUnit = "PORTIONS",
             suggestedPortions = 120,
-            advisoryNotes = "Traditional feast banquet surplus. Heated warmer containers required (>60°C).",
-            disclaimer = "AI provides draft extraction only. Human donor declaration is mandatory."
+            advisoryNotes = "Traditional feast banquet surplus. Heated warmer containers recommended (>60°C).",
+            disclaimer = "Listing draft helper only (sample rules-based suggestion). Human donor review and safety declaration are mandatory.",
+            extractionSource = "RULES_DRAFT_HELPER",
+            isHumanVerifiedRequired = true
         )
         notesHint.contains("Bakery", ignoreCase = true) || notesHint.contains("Buns", ignoreCase = true) -> AIDraftExtractionDto(
             foodName = "Assorted Whole Wheat Buns & Sandwich Loaves",
@@ -1066,7 +1239,9 @@ object FoodBridgeRepository {
             suggestedUnit = "PACKS",
             suggestedPortions = 50,
             advisoryNotes = "Sealed ambient packaging. Stable shelf life of 24 hours.",
-            disclaimer = "AI provides draft extraction only. Human donor declaration is mandatory."
+            disclaimer = "Listing draft helper only (sample rules-based suggestion). Human donor review and safety declaration are mandatory.",
+            extractionSource = "RULES_DRAFT_HELPER",
+            isHumanVerifiedRequired = true
         )
         notesHint.contains("Chicken", ignoreCase = true) -> AIDraftExtractionDto(
             foodName = "Chicken Curry & Kerala Porotta",
@@ -1075,8 +1250,10 @@ object FoodBridgeRepository {
             suggestedQuantity = 60.0,
             suggestedUnit = "PORTIONS",
             suggestedPortions = 60,
-            advisoryNotes = "Non-vegetarian cooked food. Must be held in insulated thermal containers >65°C.",
-            disclaimer = "AI provides draft extraction only. Human donor declaration is mandatory."
+            advisoryNotes = "Non-vegetarian cooked food. Keep in insulated thermal containers >65°C.",
+            disclaimer = "Listing draft helper only (sample rules-based suggestion). Human donor review and safety declaration are mandatory.",
+            extractionSource = "RULES_DRAFT_HELPER",
+            isHumanVerifiedRequired = true
         )
         else -> AIDraftExtractionDto(
             foodName = "Vegetable Biryani & Soya Kurma",
@@ -1085,8 +1262,10 @@ object FoodBridgeRepository {
             suggestedQuantity = 100.0,
             suggestedUnit = "PORTIONS",
             suggestedPortions = 100,
-            advisoryNotes = "Hot catering chafers detected. Recommended holding in heated warmers until recipient collection.",
-            disclaimer = "AI provides draft extraction only. Human donor declaration is mandatory."
+            advisoryNotes = "Hot catering chafers suggested. Recommended holding in heated warmers until recipient collection.",
+            disclaimer = "Listing draft helper only (sample rules-based suggestion). Human donor review and safety declaration are mandatory.",
+            extractionSource = "RULES_DRAFT_HELPER",
+            isHumanVerifiedRequired = true
         )
     }
 
@@ -1106,8 +1285,9 @@ object FoodBridgeRepository {
         isUnopenedPackaged: Boolean? = null,
         packageExpiryDays: Int? = null,
         donorDropoffPossible: Boolean = false,
-        latitude: Double = 9.9816,
-        longitude: Double = 76.2798
+        latitude: Double = 8.5022,
+        longitude: Double = 76.9522,
+        allowedPathways: String = RecipientPathways.BOTH
     ): ApiResult<DonationDto> {
         val prepTime = currentTimeIso()
         val consumeTime = hoursFromNowIso(consumeByHours)
@@ -1144,6 +1324,7 @@ object FoodBridgeRepository {
                 put("donor_dropoff_possible", donorDropoffPossible)
                 put("additional_notes", notes)
                 put("photo_urls", photoUrls)
+                put("allowed_pathways", RecipientPathways.normalize(allowedPathways))
             }
             val draftRes = RetrofitClient.execute { it.createDonationDraft(draftPayload) }
             if (draftRes !is ApiResult.Success) {
@@ -1206,7 +1387,9 @@ object FoodBridgeRepository {
             humanListingConfirmed = true,
             additionalNotes = notes,
             photoUrls = photoUrls.ifEmpty { listOf("https://storage.foodbridge.in/demo/custom-donation.jpg") },
-            createdAt = currentTimeIso()
+            createdAt = currentTimeIso(),
+            allowedPathways = RecipientPathways.normalize(allowedPathways),
+            isSimulated = true
         )
         _donations.value = listOf(newDonation) + _donations.value
         logAudit(
@@ -1256,10 +1439,11 @@ object FoodBridgeRepository {
                     "storage_condition_declared" to storageCondition,
                     "allergens_declared" to allergens,
                     "pickup_address" to pickupAddress,
-                    "latitude" to 9.9816,
-                    "longitude" to 76.2798,
+                    "latitude" to 8.5022,
+                    "longitude" to 76.9522,
                     "donor_dropoff_possible" to false,
-                    "additional_notes" to notes
+                    "additional_notes" to notes,
+                    "allowed_pathways" to RecipientPathways.BOTH
                 )
             )
             if (draftRes.isSuccessful && draftRes.body() != null) {
@@ -1282,7 +1466,7 @@ object FoodBridgeRepository {
         val newDonation = DonationDto(
             id = "don-${UUID.randomUUID().toString().take(8)}",
             donorOrgId = RetrofitClient.currentOrgId,
-            donorOrgName = RetrofitClient.currentOrgName.ifEmpty { "Grand Malabar Spice Restaurant" },
+            donorOrgName = RetrofitClient.currentOrgName.ifEmpty { "Azad Hotel & Bakery, Palayam" },
             title = title,
             foodCategory = foodCategory,
             vegNonVeg = vegNonVeg,
@@ -1298,8 +1482,8 @@ object FoodBridgeRepository {
             storageConditionDeclared = storageCondition,
             allergensDeclared = allergens,
             pickupAddress = pickupAddress,
-            latitude = 9.9816,
-            longitude = 76.2798,
+            latitude = 8.5022,
+            longitude = 76.9522,
             donorDropoffPossible = false,
             state = "AVAILABLE",
             rescueRound = 1,
@@ -1307,7 +1491,9 @@ object FoodBridgeRepository {
             humanListingConfirmed = true,
             additionalNotes = notes,
             photoUrls = listOf("https://storage.foodbridge.in/demo/custom-donation.jpg"),
-            createdAt = currentTimeIso()
+            createdAt = currentTimeIso(),
+            allowedPathways = RecipientPathways.BOTH,
+            isSimulated = true
         )
 
         _donations.value = listOf(newDonation) + _donations.value
@@ -1444,28 +1630,41 @@ object FoodBridgeRepository {
             return result
         }
 
-        // Demo Offline Mode simulation with strict invariant check
+        // Demo Offline Mode simulation with FR-08 / FR-10 / FR-12 guard checks
         val targetDonation = _donations.value.find { it.id == donationId }
             ?: return ApiResult.HttpError(404, "Donation not found.")
-        if (claimedPortions > targetDonation.availableQuantity) {
-            return ApiResult.HttpError(
-                409,
-                "Requested $claimedPortions portions exceeds remaining ${targetDonation.availableQuantity.toInt()} portions."
-            )
+        val recipientPathway = if (session.role.equals("INDIVIDUAL_RECIPIENT", ignoreCase = true)) {
+            RecipientPathways.INDIVIDUAL
+        } else {
+            RecipientPathways.ORGANIZATION
+        }
+        val guard = Validators.validateDonationRequestable(
+            donation = targetDonation,
+            requestedQuantity = claimedPortions.toDouble(),
+            recipientPathway = recipientPathway
+        )
+        if (!guard.allowed) {
+            return ApiResult.HttpError(guard.errorCode, guard.reason ?: "Request not allowed.")
         }
 
         val newClaimed = targetDonation.claimedQuantity + claimedPortions
         val newAvailable = targetDonation.totalQuantity - newClaimed
-        val newState = if (newAvailable <= 0.0) "CLAIMED" else "PARTIALLY_CLAIMED"
+        val newState = if (newAvailable <= 0.0) ListingStatus.REQUESTED else "PARTIALLY_CLAIMED"
         _donations.value = _donations.value.map {
             if (it.id == donationId) it.copy(claimedQuantity = newClaimed, availableQuantity = newAvailable, state = newState) else it
         }
+        val isIndivRecipient = recipientPathway == RecipientPathways.INDIVIDUAL
         val claim = ClaimDto(
             id = "claim-${UUID.randomUUID().toString().take(8)}",
             donationId = donationId,
             donationTitle = targetDonation.title,
-            recipientOrgId = RetrofitClient.currentOrgId,
-            recipientOrgName = RetrofitClient.currentOrgName.ifEmpty { "Snehabhavan Children's Shelter" },
+            recipientOrgId = if (isIndivRecipient) null else RetrofitClient.currentOrgId,
+            recipientOrgName = if (isIndivRecipient) {
+                _individualRecipientProfile.value?.displayAlias ?: "Eligible Household • Kowdiar"
+            } else {
+                RetrofitClient.currentOrgName.ifEmpty { "Karunalayam Trust, Pattom" }
+            },
+            channelType = if (isIndivRecipient) "DIRECT_INDIVIDUAL" else "NGO_DISTRIBUTION",
             claimedQuantity = claimedPortions.toDouble(),
             claimedPortions = claimedPortions,
             claimStatus = "CLAIMED",
@@ -1475,10 +1674,25 @@ object FoodBridgeRepository {
             handoverVerifiedAt = null,
             handoverAccepted = null,
             rejectionReason = null,
-            createdAt = currentTimeIso()
+            createdAt = currentTimeIso(),
+            recipientPathway = recipientPathway,
+            individualRecipientId = if (isIndivRecipient) _individualRecipientProfile.value?.id else null,
+            isSimulated = true
         )
         _myClaims.value = listOf(claim) + _myClaims.value
+        recordStatusEvent(
+            entityType = "DONATION",
+            entityId = donationId,
+            fromStatus = targetDonation.normalizedStatus(),
+            toStatus = ListingStatus.normalize(newState),
+            reason = "$claimedPortions portions requested via $recipientPathway pathway."
+        )
         if (transportMode == "VOLUNTEER_ASSISTED") {
+            val maskedDropoff = if (isIndivRecipient) {
+                PrivacyMasking.maskAddress(_individualRecipientProfile.value?.approximateArea, isAuthorizedParticipant = false)
+            } else {
+                "${RetrofitClient.currentOrgName.ifEmpty { "Karunalayam Trust" }}, Pattom, Thiruvananthapuram"
+            }
             val newTask = VolunteerTaskDto(
                 taskId = "task-${UUID.randomUUID().toString().take(6)}",
                 claimId = claim.id,
@@ -1487,13 +1701,17 @@ object FoodBridgeRepository {
                 pickupAddress = targetDonation.pickupAddress,
                 pickupLat = targetDonation.latitude,
                 pickupLon = targetDonation.longitude,
-                dropoffAddress = "${RetrofitClient.currentOrgName.ifEmpty { "Recipient Shelter" }}, Kochi",
-                dropoffLat = 9.9984,
-                dropoffLon = 76.2921,
+                dropoffAddress = maskedDropoff,
+                dropoffLat = if (isIndivRecipient) 8.5241 else 8.5180,
+                dropoffLon = if (isIndivRecipient) 76.9602 else 76.9430,
                 distanceKm = 2.4,
                 estimatedMinutes = 18,
                 consumeBy = targetDonation.consumeByTimestamp,
-                status = "AVAILABLE"
+                status = "AVAILABLE",
+                recipientPathway = recipientPathway,
+                isRecipientContactMasked = isIndivRecipient,
+                maskedRecipientContact = if (isIndivRecipient) _individualRecipientProfile.value?.maskedPhone else null,
+                isSimulated = true
             )
             _volunteerTasks.value = listOf(newTask) + _volunteerTasks.value
         }
@@ -1534,31 +1752,48 @@ object FoodBridgeRepository {
             return result
         }
 
-        // Demo Offline Mode update
+        // Demo Offline Mode update using DELIVERED-only ImpactCalculator
         var updatedClaim: ClaimDto? = null
         _myClaims.value = _myClaims.value.map {
             if (it.id == claimId) {
                 it.copy(
-                    claimStatus = if (accepted) "DELIVERED" else "REJECTED",
+                    claimStatus = if (accepted) ListingStatus.DELIVERED else ListingStatus.FLAGGED,
+                    deliveredQuantity = if (accepted) it.claimedQuantity else 0.0,
+                    confirmedQuantity = if (accepted) it.claimedQuantity else 0.0,
                     handoverAccepted = accepted,
                     handoverVerifiedAt = currentTimeIso(),
-                    rejectionReason = if (!accepted) rejectionReason else null
+                    rejectionReason = if (!accepted) rejectionReason else null,
+                    handoffConfirmation = HandoffConfirmationDto(
+                        id = "ho-${UUID.randomUUID().toString().take(6)}",
+                        claimId = it.id,
+                        confirmedByRole = session.role,
+                        confirmedByName = inspectorName.ifBlank { session.fullName },
+                        verifierType = "RECIPIENT",
+                        accepted = accepted,
+                        quantityConfirmed = if (accepted) it.claimedQuantity else 0.0,
+                        temperatureCelsius = temperatureReading,
+                        failureReason = if (!accepted) rejectionReason else null,
+                        escalatedForReassignment = !accepted,
+                        isSimulated = true,
+                        confirmedAt = currentTimeIso()
+                    )
                 ).also { c -> updatedClaim = c }
             } else it
         }
         val claim = updatedClaim ?: return ApiResult.HttpError(404, "Claim not found.")
-        if (accepted) {
-            val cur = _impactMetrics.value
-            val kgDelta = claim.claimedPortions * cur.configuredKgPerMeal
-            _impactMetrics.value = cur.copy(
-                completedRescuesCount = cur.completedRescuesCount + 1,
-                totalKgRescued = cur.totalKgRescued + kgDelta,
-                estimatedMealsRescued = cur.estimatedMealsRescued + claim.claimedPortions
-            )
-        } else {
-            val cur = _impactMetrics.value
-            _impactMetrics.value = cur.copy(rejectedDonationsCount = cur.rejectedDonationsCount + 1)
-        }
+        recordStatusEvent(
+            entityType = "CLAIM",
+            entityId = claimId,
+            fromStatus = ListingStatus.PICKUP_IN_PROGRESS,
+            toStatus = if (accepted) ListingStatus.DELIVERED else ListingStatus.FLAGGED,
+            reason = if (accepted) "Handover confirmed by $inspectorName." else "Handover rejected: ${rejectionReason.orEmpty()}"
+        )
+        _impactMetrics.value = ImpactCalculator.computeFromRecords(
+            donations = _donations.value,
+            claims = _myClaims.value,
+            isSimulated = true,
+            statusLabel = ImpactCalculator.SAMPLE_STATUS_LABEL
+        )
         return ApiResult.Success(claim)
     }
 
@@ -1618,58 +1853,56 @@ object FoodBridgeRepository {
     }
 
     private fun buildDemoRankedOffers(): List<RankedOfferDto> {
-        return _donations.value
-            .filter {
-                (it.state == "AVAILABLE" || it.state == "PARTIALLY_CLAIMED") &&
-                    it.availableQuantity > 0 &&
-                    it.safetyFlagCount == 0
-            }
-            .map { don ->
-                val dist = when (don.id) {
-                    "don-001" -> 2.3
-                    "don-002" -> 3.1
-                    "don-003" -> 1.8
-                    "don-004" -> 4.5
-                    else -> 2.8
-                }
-                val transit = (dist * 2.4 + 15).toInt()
-                val score = when (don.id) {
-                    "don-004" -> 0.94
-                    "don-001" -> 0.88
-                    "don-002" -> 0.84
-                    "don-003" -> 0.79
-                    else -> 0.82
-                }
-                val explanation = if (don.id == "don-004") {
-                    "CRITICAL PRIORITY: Expires in under 2 hours. High portions match shelter daily demand, compatible cold storage, short transit (${transit}m)."
+        val session = RetrofitClient.sessionManager.currentSession
+        val recipientContext = if (session?.role.equals("INDIVIDUAL_RECIPIENT", ignoreCase = true)) {
+            val prof = _individualRecipientProfile.value
+            ExplainableMatcher.MatchRecipientContext(
+                pathway = RecipientPathways.INDIVIDUAL,
+                isEligible = prof?.isEligible() ?: true,
+                eligibilityStatus = prof?.eligibilityStatus ?: "ELIGIBLE",
+                latitude = prof?.latitude ?: 8.5241,
+                longitude = prof?.longitude ?: 76.9602,
+                maxPickupDistanceKm = 12.0,
+                maxTransitMinutes = 50,
+                capacityQuantity = ((prof?.householdSize ?: 3) * 4).toDouble(),
+                dietaryPreferences = prof?.dietaryPreferences?.toSet() ?: setOf("VEG"),
+                allergenRestrictions = prof?.allergenRestrictions?.toSet() ?: emptySet(),
+                deliveryPreference = prof?.deliveryPreferences
+            )
+        } else {
+            ExplainableMatcher.MatchRecipientContext(
+                pathway = RecipientPathways.ORGANIZATION,
+                isEligible = true,
+                eligibilityStatus = "VERIFIED",
+                latitude = 8.5180,
+                longitude = 76.9430,
+                maxPickupDistanceKm = 15.0,
+                maxTransitMinutes = 60,
+                capacityQuantity = 80.0
+            )
+        }
+
+        return ExplainableMatcher.rankDonations(_donations.value, recipientContext)
+            .map { (don, match) ->
+                val safeDonation = if (recipientContext.pathway == RecipientPathways.INDIVIDUAL && don.isLocationMasked) {
+                    don.copy(pickupAddress = PrivacyMasking.maskAddress(don.pickupAddress, isAuthorizedParticipant = false))
                 } else {
-                    "Recommended because your organization has unmet meal demand, compatible storage, close ${dist}km pickup route (${transit}m), and safe temperature holding."
+                    don
                 }
                 RankedOfferDto(
-                    donation = don,
-                    score = score,
+                    donation = safeDonation,
+                    score = match.totalScore,
                     rescueRound = don.rescueRound,
-                    distanceKm = dist,
-                    estimatedTransitMinutes = transit,
-                    explanationText = explanation,
-                    factorBreakdown = mapOf(
-                        "time_feasibility" to 0.90,
-                        "unmet_demand" to 0.85,
-                        "fairness" to 0.76,
-                        "diet_fit" to 1.0,
-                        "storage_headroom" to 0.88,
-                        "reliability" to 0.96
-                    ),
-                    effectiveWeights = mapOf(
-                        "time_feasibility" to 0.25,
-                        "unmet_demand" to 0.20,
-                        "fairness" to 0.20,
-                        "diet_fit" to 0.15,
-                        "storage_headroom" to 0.10,
-                        "reliability" to 0.10
-                    )
+                    distanceKm = match.distanceKm ?: 2.5,
+                    estimatedTransitMinutes = match.estimatedTransitMinutes ?: 18,
+                    explanationText = match.reasons.joinToString(" • "),
+                    factorBreakdown = match.breakdown,
+                    effectiveWeights = match.effectiveWeights,
+                    matchingMethodLabel = match.methodLabel,
+                    matchReasons = match.reasons,
+                    isSimulated = true
                 )
-            }.sortedByDescending { it.score }
+            }
     }
 
     suspend fun getRankedOffers(): List<RankedOfferDto> {
@@ -1683,56 +1916,7 @@ object FoodBridgeRepository {
             _isBackendOnline.value = false
         }
 
-        // Local engine simulation for all AVAILABLE and PARTIALLY_CLAIMED donations
-        return _donations.value
-            .filter { (it.state == "AVAILABLE" || it.state == "PARTIALLY_CLAIMED") && it.availableQuantity > 0 }
-            .map { don ->
-                val dist = when (don.id) {
-                    "don-001" -> 2.3
-                    "don-002" -> 3.1
-                    "don-003" -> 1.8
-                    "don-004" -> 4.5
-                    else -> 2.8
-                }
-                val transit = (dist * 2.4 + 15).toInt()
-                val score = when (don.id) {
-                    "don-004" -> 0.94 // Urgent!
-                    "don-001" -> 0.88
-                    "don-002" -> 0.84
-                    "don-003" -> 0.79
-                    else -> 0.82
-                }
-                val explanation = if (don.id == "don-004") {
-                    "CRITICAL PRIORITY: Expires in under 2 hours. High portions match Snehabhavan daily demand, compliant cold storage, short transit (${transit}m)."
-                } else {
-                    "Recommended because Snehabhavan has unmet meal requests, verified storage, close ${dist}km pickup route (${transit}m), and safe temperature holding."
-                }
-
-                RankedOfferDto(
-                    donation = don,
-                    score = score,
-                    rescueRound = don.rescueRound,
-                    distanceKm = dist,
-                    estimatedTransitMinutes = transit,
-                    explanationText = explanation,
-                    factorBreakdown = mapOf(
-                        "Time Feasibility" to 0.90,
-                        "Unmet Meal Demand" to 0.85,
-                        "Fairness Rotation" to 0.76,
-                        "Dietary / Halal Match" to 1.0,
-                        "Storage Compatibility" to 0.88,
-                        "Historical Reliability" to 0.96
-                    ),
-                    effectiveWeights = mapOf(
-                        "time_feasibility" to 0.25,
-                        "unmet_demand" to 0.20,
-                        "fairness" to 0.20,
-                        "diet_fit" to 0.15,
-                        "storage_headroom" to 0.10,
-                        "reliability" to 0.10
-                    )
-                )
-            }.sortedByDescending { it.score }
+        return buildDemoRankedOffers()
     }
 
     suspend fun claimDonation(
@@ -1743,8 +1927,17 @@ object FoodBridgeRepository {
         val targetDonation = _donations.value.find { it.id == donationId }
             ?: return Result.failure(Exception("Donation not found"))
 
-        if (claimedPortions > targetDonation.availableQuantity) {
-            return Result.failure(Exception("Cannot claim $claimedPortions portions. Only ${targetDonation.availableQuantity.toInt()} available."))
+        val guard = Validators.validateDonationRequestable(
+            donation = targetDonation,
+            requestedQuantity = claimedPortions.toDouble(),
+            recipientPathway = if (RetrofitClient.userRole.equals("INDIVIDUAL_RECIPIENT", ignoreCase = true)) {
+                RecipientPathways.INDIVIDUAL
+            } else {
+                RecipientPathways.ORGANIZATION
+            }
+        )
+        if (!guard.allowed) {
+            return Result.failure(Exception(guard.reason ?: "Request not allowed."))
         }
 
         // Try API
@@ -1788,7 +1981,7 @@ object FoodBridgeRepository {
             donationId = donationId,
             donationTitle = targetDonation.title,
             recipientOrgId = RetrofitClient.currentOrgId,
-            recipientOrgName = RetrofitClient.currentOrgName.ifEmpty { "Snehabhavan Children's Shelter" },
+            recipientOrgName = RetrofitClient.currentOrgName.ifEmpty { "Karunalayam Trust, Pattom" },
             claimedQuantity = claimedPortions.toDouble(),
             claimedPortions = claimedPortions,
             claimStatus = "CLAIMED",
@@ -1798,7 +1991,8 @@ object FoodBridgeRepository {
             handoverVerifiedAt = null,
             handoverAccepted = null,
             rejectionReason = null,
-            createdAt = currentTimeIso()
+            createdAt = currentTimeIso(),
+            isSimulated = true
         )
 
         _myClaims.value = listOf(claim) + _myClaims.value
@@ -1813,13 +2007,14 @@ object FoodBridgeRepository {
                 pickupAddress = targetDonation.pickupAddress,
                 pickupLat = targetDonation.latitude,
                 pickupLon = targetDonation.longitude,
-                dropoffAddress = "Snehabhavan Children's Shelter, Kaloor, Kochi",
-                dropoffLat = 9.9984,
-                dropoffLon = 76.2921,
+                dropoffAddress = "Karunalayam Trust, Pattom, Thiruvananthapuram",
+                dropoffLat = 8.5180,
+                dropoffLon = 76.9430,
                 distanceKm = 2.4,
                 estimatedMinutes = 18,
                 consumeBy = targetDonation.consumeByTimestamp,
-                status = "AVAILABLE"
+                status = "AVAILABLE",
+                isSimulated = true
             )
             _volunteerTasks.value = listOf(newTask) + _volunteerTasks.value
         }
@@ -1865,11 +2060,13 @@ object FoodBridgeRepository {
             _isBackendOnline.value = false
         }
 
-        // Local update
+        // Local update using DELIVERED-only ImpactCalculator
         _myClaims.value = _myClaims.value.map {
             if (it.id == claimId) {
                 it.copy(
-                    claimStatus = if (accepted) "DELIVERED" else "REJECTED",
+                    claimStatus = if (accepted) ListingStatus.DELIVERED else ListingStatus.FLAGGED,
+                    deliveredQuantity = if (accepted) it.claimedQuantity else 0.0,
+                    confirmedQuantity = if (accepted) it.claimedQuantity else 0.0,
                     handoverAccepted = accepted,
                     handoverVerifiedAt = currentTimeIso(),
                     rejectionReason = if (!accepted) rejectionReason else null
@@ -1877,28 +2074,25 @@ object FoodBridgeRepository {
             } else it
         }
 
+        _impactMetrics.value = ImpactCalculator.computeFromRecords(
+            donations = _donations.value,
+            claims = _myClaims.value,
+            isSimulated = true,
+            statusLabel = ImpactCalculator.SAMPLE_STATUS_LABEL
+        )
+
         if (accepted) {
-            val cur = _impactMetrics.value
-            _impactMetrics.value = cur.copy(
-                completedRescuesCount = cur.completedRescuesCount + 1,
-                totalKgRescued = cur.totalKgRescued + 16.0,
-                estimatedMealsRescued = cur.estimatedMealsRescued + 40
-            )
             logAudit(
                 action = "HANDOVER_ACCEPTED",
                 details = "Inspection passed (${temperatureReading}°C). Verified by $inspectorName."
             )
             addNotification(
                 title = "Handover Verified",
-                message = "Surplus food safely received and distributed to shelter beneficiaries.",
+                message = "Surplus food safely received and recorded as delivered.",
                 category = "HANDOVER_COMPLETE",
                 badge = "DELIVERED"
             )
         } else {
-            val cur = _impactMetrics.value
-            _impactMetrics.value = cur.copy(
-                rejectedDonationsCount = cur.rejectedDonationsCount + 1
-            )
             // Add safety flag for admin
             val newFlag = mapOf(
                 "flag_id" to "flag-${UUID.randomUUID().toString().take(6)}",
@@ -1994,6 +2188,28 @@ object FoodBridgeRepository {
             action = "SAFETY_FLAG_RESOLVED",
             details = "Safety flag $flagId resolved with notes: $notes"
         )
+    }
+
+    private fun recordStatusEvent(
+        entityType: String,
+        entityId: String,
+        fromStatus: String?,
+        toStatus: String,
+        reason: String?
+    ) {
+        val event = StatusEventDto(
+            id = "evt-${UUID.randomUUID().toString().take(8)}",
+            entityType = entityType,
+            entityId = entityId,
+            fromStatus = fromStatus,
+            toStatus = toStatus,
+            actorId = RetrofitClient.currentUserId.ifBlank { null },
+            actorRole = RetrofitClient.userRole,
+            reason = reason,
+            isSimulated = RetrofitClient.sessionManager.currentSession?.isDemoOffline ?: true,
+            createdAt = currentTimeIso()
+        )
+        _statusEvents.value = listOf(event) + _statusEvents.value
     }
 
     private fun logAudit(action: String, details: String) {
@@ -2140,16 +2356,29 @@ object FoodBridgeRepository {
     suspend fun getVolunteerOffersResult(): ApiResult<List<VolunteerRankedOfferDto>> {
         val session = RetrofitClient.sessionManager.currentSession
         if (session?.isDemoOffline == true) {
-            val demoOffers = _donations.value
-                .filter { (it.state == "AVAILABLE" || it.state == "PARTIALLY_CLAIMED") && it.availableQuantity > 0 && it.safetyFlagCount == 0 }
-                .map { don ->
+            val recipientContext = ExplainableMatcher.MatchRecipientContext(
+                pathway = RecipientPathways.INDIVIDUAL,
+                isEligible = true,
+                eligibilityStatus = _volunteerProfile.value?.verificationStatus ?: "VERIFIED",
+                latitude = _volunteerProfile.value?.currentLat ?: 8.5241,
+                longitude = _volunteerProfile.value?.currentLon ?: 76.9602,
+                maxPickupDistanceKm = _volunteerProfile.value?.serviceRadiusKm ?: 15.0,
+                capacityQuantity = (_volunteerProfile.value?.maxCarryingCapacityKg ?: 25.0) / ImpactCalculator.DEFAULT_KG_PER_MEAL
+            )
+            val demoOffers = ExplainableMatcher.rankDonations(_donations.value, recipientContext)
+                .map { (don, match) ->
                     VolunteerRankedOfferDto(
                         donation = don,
-                        score = 0.89,
-                        distanceKm = 2.6,
-                        estimatedTransitMinutes = 17,
+                        score = match.totalScore,
+                        distanceKm = match.distanceKm ?: 2.6,
+                        estimatedTransitMinutes = match.estimatedTransitMinutes ?: 17,
                         recommendedMaxPortions = don.availableQuantity.toInt().coerceAtMost(50),
-                        explanationText = "Recommended for direct distribution: 2.6 km from your center, fits carrying capacity."
+                        explanationText = match.reasons.joinToString(" • "),
+                        factorBreakdown = match.breakdown,
+                        effectiveWeights = match.effectiveWeights,
+                        matchingMethodLabel = match.methodLabel,
+                        matchReasons = match.reasons,
+                        isSimulated = true
                     )
                 }
             _volunteerOffers.value = demoOffers
@@ -2172,8 +2401,13 @@ object FoodBridgeRepository {
         if (session?.isDemoOffline == true) {
             val target = _donations.value.find { it.id == donationId }
                 ?: return ApiResult.HttpError(404, "Donation not found.")
-            if (portions > target.availableQuantity) {
-                return ApiResult.HttpError(409, "Requested quantity exceeds remaining available portions.")
+            val guard = Validators.validateDonationRequestable(
+                donation = target,
+                requestedQuantity = portions.toDouble(),
+                recipientPathway = RecipientPathways.INDIVIDUAL
+            )
+            if (!guard.allowed) {
+                return ApiResult.HttpError(guard.errorCode, guard.reason ?: "Request not allowed.")
             }
             val newClaimed = target.claimedQuantity + portions
             val newAvail = (target.totalQuantity - newClaimed).coerceAtLeast(0.0)
@@ -2213,9 +2447,9 @@ object FoodBridgeRepository {
                 pickupAddress = target.pickupAddress,
                 pickupLat = target.latitude,
                 pickupLon = target.longitude,
-                dropoffAddress = grp?.name ?: "Community Distribution Point",
-                dropoffLat = grp?.latitude ?: 9.9692,
-                dropoffLon = grp?.longitude ?: 76.2904,
+                dropoffAddress = grp?.name ?: "Community Distribution Point, Thiruvananthapuram",
+                dropoffLat = grp?.latitude ?: 8.4832,
+                dropoffLon = grp?.longitude ?: 76.9477,
                 distanceKm = 2.6,
                 estimatedMinutes = 17,
                 consumeBy = target.consumeByTimestamp
@@ -2398,7 +2632,7 @@ object FoodBridgeRepository {
                 allocationId = allocationId,
                 recipientGroupId = recipientGroupId,
                 recipientGroupName = grp?.name ?: "Community Group",
-                recipientGroupArea = grp?.areaLabel ?: "Kochi",
+                recipientGroupArea = grp?.areaLabel ?: "Thiruvananthapuram",
                 quantityDistributed = quantity,
                 estimatedPortions = portions,
                 status = "DISTRIBUTED",
@@ -2450,6 +2684,82 @@ object FoodBridgeRepository {
             _distributionBatches.value = _distributionBatches.value.map { if (it.id == batchId) res.data else it }
         } else if (res is ApiResult.NetworkError) _isBackendOnline.value = false
         return res
+    }
+
+    // Strictly private self-scoped getter for INDIVIDUAL_RECIPIENT profile (NO public directory)
+    suspend fun getMyIndividualRecipientProfileResult(): ApiResult<IndividualRecipientProfileDto> {
+        val session = RetrofitClient.sessionManager.currentSession
+        if (session?.isDemoOffline == true) {
+            val profile = _individualRecipientProfile.value
+            return if (session.role.equals("INDIVIDUAL_RECIPIENT", ignoreCase = true) && profile != null) {
+                ApiResult.Success(profile)
+            } else {
+                ApiResult.HttpError(403, "Individual recipient profile is private and restricted to the account holder.")
+            }
+        }
+        val res = RetrofitClient.execute { it.getMyIndividualRecipientProfile() }
+        if (res is ApiResult.Success) {
+            _isBackendOnline.value = true
+            _individualRecipientProfile.value = res.data
+        } else if (res is ApiResult.NetworkError) {
+            _isBackendOnline.value = false
+        }
+        return res
+    }
+
+    suspend fun escalateFailedDeliveryResult(
+        taskId: String,
+        failureReason: String,
+        reassignToPool: Boolean = true
+    ): ApiResult<Unit> {
+        val guard = Validators.validateHandoffConfirmation(
+            verifierType = "TRUSTED_VERIFIER",
+            accepted = false,
+            failureReason = failureReason
+        )
+        if (!guard.allowed) {
+            return ApiResult.HttpError(guard.errorCode, guard.reason ?: "Invalid failure reason.")
+        }
+        val session = RetrofitClient.sessionManager.currentSession
+        if (session?.isDemoOffline == true) {
+            _volunteerTasks.value = _volunteerTasks.value.map { task ->
+                if (task.taskId == taskId) {
+                    task.copy(
+                        status = if (reassignToPool) ListingStatus.AVAILABLE else ListingStatus.FLAGGED,
+                        volunteerUserId = if (reassignToPool) null else task.volunteerUserId,
+                        failureReason = failureReason.trim(),
+                        isReassigned = reassignToPool
+                    )
+                } else task
+            }
+            recordStatusEvent(
+                entityType = "TASK",
+                entityId = taskId,
+                fromStatus = ListingStatus.PICKUP_IN_PROGRESS,
+                toStatus = if (reassignToPool) ListingStatus.AVAILABLE else ListingStatus.FLAGGED,
+                reason = "Delivery failed: ${failureReason.trim()}"
+            )
+            logAudit("VOLUNTEER_TASK_FAILED", "Task $taskId escalated (reassign=$reassignToPool): ${failureReason.trim()}")
+            return ApiResult.Success(Unit)
+        }
+        val res = RetrofitClient.execute {
+            it.escalateFailedVolunteerTask(
+                taskId,
+                mapOf("failure_reason" to failureReason.trim(), "reassign_to_pool" to reassignToPool)
+            )
+        }
+        return when (res) {
+            is ApiResult.Success -> {
+                _isBackendOnline.value = true
+                listVolunteerTasksResult()
+                ApiResult.Success(Unit)
+            }
+            is ApiResult.HttpError -> res
+            is ApiResult.NetworkError -> {
+                _isBackendOnline.value = false
+                res
+            }
+        }
     }
 
     // Admin Result methods
