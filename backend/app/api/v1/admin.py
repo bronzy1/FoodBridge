@@ -126,7 +126,7 @@ async def list_safety_flags(
 @router.post("/safety-flags/{flag_id}/resolve")
 async def resolve_safety_flag(
     flag_id: str,
-    resolution_notes: str,
+    resolution_notes: str = Query(..., min_length=2, max_length=1000),
     current_user: User = Depends(require_roles(["ADMIN"])),
     db: AsyncSession = Depends(get_db),
 ):
@@ -135,6 +135,8 @@ async def resolve_safety_flag(
     flag = res.scalar_one_or_none()
     if not flag:
         raise HTTPException(status_code=404, detail="Safety flag not found.")
+    if flag.is_resolved:
+        raise HTTPException(status_code=409, detail="Safety flag is already resolved.")
 
     flag.is_resolved = True
     flag.resolved_by_admin_id = current_user.id
@@ -405,6 +407,10 @@ async def admin_flag_donation(
     if not donation:
         raise HTTPException(status_code=404, detail="Donation not found.")
 
+    severity = req.severity.strip().upper()
+    if severity not in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}:
+        raise HTTPException(status_code=400, detail="Invalid severity. Allowed: LOW, MEDIUM, HIGH, CRITICAL.")
+
     prev_state = donation.state
     donation.state = "FLAGGED"
     donation.safety_flag_count = (donation.safety_flag_count or 0) + 1
@@ -412,7 +418,7 @@ async def admin_flag_donation(
     flag = SafetyFlag(
         donation_id=donation.id,
         flag_type=req.flag_type.strip().upper(),
-        severity=req.severity.strip().upper(),
+        severity=severity,
         reported_by_user_id=current_user.id,
         description=req.reason.strip(),
         is_resolved=False,

@@ -18,3 +18,11 @@ async def _dispose_async_engine_per_test():
     yield
     from backend.app.core.database import engine
     await engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter_per_test():
+    from backend.app.core.rate_limit import RATE_LIMITER
+    RATE_LIMITER.reset()
+    yield
+    RATE_LIMITER.reset()

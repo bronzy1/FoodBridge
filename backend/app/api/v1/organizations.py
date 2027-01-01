@@ -22,6 +22,7 @@ router = APIRouter(prefix="/organizations", tags=["Organizations"])
 
 
 ORG_DONOR_TYPES = {"TRUST", "INSTITUTION", "CHARITY", "NGO", "EVENT_HOST", "EDUCATION", "COMMUNITY_KITCHEN"}
+ALLOWED_ORG_ROLE_TYPES = {"DONOR", "BUSINESS", "ORGANIZATION", "RECIPIENT"}
 STATUTORY_ORG_COMPLIANCE_NOTICE = (
     "Verified Business and Organization food donors must maintain an active 14-digit FSSAI "
     "Licence/Registration and comply with Food Safety and Standards (Recovery and Distribution "
@@ -55,6 +56,11 @@ async def register_organization(
         )
 
     raw_role_type = req.role_type.strip().upper()
+    if raw_role_type not in ALLOWED_ORG_ROLE_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported role_type '{req.role_type}'. Allowed: {sorted(ALLOWED_ORG_ROLE_TYPES)}.",
+        )
     is_donor_org = raw_role_type in {"DONOR", "BUSINESS", "ORGANIZATION"}
     resolved_role_type = "DONOR" if is_donor_org else raw_role_type
 

@@ -140,6 +140,17 @@ async def register_or_update_volunteer_profile(
     current_user: User = Depends(require_roles(["VOLUNTEER", "ADMIN"])),
     db: AsyncSession = Depends(get_db),
 ):
+    document_url = (req.id_document_url or "").strip()
+    if not (
+        document_url.startswith("/uploads/")
+        or document_url.startswith("https://")
+        or document_url.startswith("http://")
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="ID document URL must be an /uploads/ path or an http(s) URL.",
+        )
+
     stmt = select(VolunteerProfile).where(VolunteerProfile.user_id == current_user.id)
     res = await db.execute(stmt)
     profile = res.scalar_one_or_none()

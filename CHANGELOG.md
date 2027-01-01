@@ -2,6 +2,19 @@
 
 All notable changes to **FoodBridge** are documented in this file.
 
+## [2.0.2] - 2027-01-01
+
+### Penetration Test Fixes
+- **Listing State Leak Fixed**: Non-donor roles can no longer list `DRAFT`, `CANCELLED`, `FLAGGED`, or `EXPIRED` donations through the `state` query filter. Flagged listings had exposed full pickup addresses; now only public states are allowed for non-admins.
+- **Safety Report Abuse Blocked**: Safety reports now require a live published listing. One open report per user per donation is allowed. Reporting and other abuse-prone routes are rate-limited.
+- **NaN / Infinity Crash Fixed**: Numeric request fields reject `NaN` and `Infinity`. A custom validation error handler stops malformed numbers from causing 500 errors.
+- **Input Limits**: Added max-length and range limits to request fields for auth, donations, claims, organizations, volunteer, groups, batches, and admin actions. Oversized JSON bodies are rejected (1 MB limit).
+- **Pathway Bypass Fixed**: Volunteers can no longer claim or view donations that the donor restricted to organizations only.
+- **Admin Fixes**: A safety flag cannot be resolved twice. Admin flagging validates severity. Arbitrary organization `role_type` values are rejected.
+- **Smaller Fixes**: Race-safe distribution batch creation; URL validation for donation photos and volunteer ID documents; multiple-claim lookup no longer errors; added `Permissions-Policy`, `X-Permitted-Cross-Domain-Policies`, and production HSTS headers.
+- **Tests**: Added 6 penetration regression tests. Backend suite: **37/37** passing.
+- **Release Build**: Android version `2.0.2` (`versionCode = 8`), signed APK at `ALL APKs/FoodBridge-v2.0.2.apk` and `FoodBridge.apk`.
+
 ## [2.0.1] - 2027-01-01
 
 ### Security & Production Hardening

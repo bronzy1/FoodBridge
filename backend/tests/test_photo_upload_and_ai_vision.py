@@ -318,3 +318,195 @@ async def test_ai_vision_gemini_integration_and_fallback(isolated_uploads_dir, m
         )
         assert draft_res.status_code == 201
         assert draft_res.json()["photo_urls"] == [photo_url]
+
+
+@pytest.mark.asyncio
+async def test_free_multi_provider_cascade_and_local_onnx(isolated_uploads_dir, monkeypatch):
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+        await conn.run_sync(Base.metadata.create_all)
+
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "")
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "")
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        donor_headers = await _reset_db_and_register(client, "+919847110099", "INDIVIDUAL", "Anjali Menon")
+
+        # 1. OpenRouter free vision auto-router when OPENROUTER_API_KEY is configured
+        monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "or-free-test-key")
+        or_captured = {}
+
+        class FakeOpenRouterClient:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+            async def post(self, url, headers=None, json=None, **kwargs):
+                or_captured["url"] = url
+                or_captured["headers"] = headers
+                or_captured["json"] = json
+                return httpx.Response(
+                    200,
+                    json={
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": (
+                                        '{"food_name": "Puttu & Kadala Curry", '
+                                        '"suggested_category": "COOKED_MEALS", '
+                                        '"suggested_veg_non_veg": "VEG", '
+                                        '"suggested_quantity": 18, '
+                                        '"suggested_unit": "PORTIONS", '
+                                        '"suggested_portions": 18, '
+                                        '"advisory_notes": "Keep curry warm and covered."}'
+                                    )
+                                }
+                            }
+                        ]
+                    },
+                    request=httpx.Request("POST", url),
+                )
+
+        with patch("backend.app.services.ai_vision.httpx.AsyncClient", FakeOpenRouterClient):
+            res_or = await client.post(
+                "/api/v1/donations/ai-draft",
+                headers=donor_headers,
+                json={"photo_url": "", "notes_hint": "morning breakfast"},
+            )
+        assert res_or.status_code == 200
+        data_or = res_or.json()
+        assert data_or["extraction_source"] == "OPENROUTER_FREE_VISION"
+        assert data_or["food_name"] == "Puttu & Kadala Curry"
+        assert data_or["model_name"] == settings.OPENROUTER_VISION_MODEL
+        assert or_captured["url"] == "https://openrouter.ai/api/v1/chat/completions"
+        assert or_captured["headers"]["Authorization"] == "Bearer or-free-test-key"
+
+        # 2. Groq free vision fallback when OpenRouter key is unset
+        monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "")
+        monkeypatch.setattr(settings, "GROQ_API_KEY", "groq-free-test-key")
+
+        class FakeGroqClient:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+            async def post(self, url, headers=None, json=None, **kwargs):
+                assert url == "https://api.groq.com/openai/v1/chat/completions"
+                return httpx.Response(
+                    200,
+                    json={
+                        "choices": [
+                            {
+                                "message": {
+                                    "content": (
+                                        '{"food_name": "Kerala Fish Curry", '
+                                        '"suggested_category": "COOKED_MEALS", '
+                                        '"suggested_veg_non_veg": "NON_VEG", '
+                                        '"suggested_quantity": 12, '
+                                        '"suggested_unit": "PORTIONS", '
+                                        '"suggested_portions": 12, '
+                                        '"advisory_notes": "Seafood allergen; keep chilled or hot."}'
+                                    )
+                                }
+                            }
+                        ]
+                    },
+                    request=httpx.Request("POST", url),
+                )
+
+        with patch("backend.app.services.ai_vision.httpx.AsyncClient", FakeGroqClient):
+            res_gq = await client.post(
+                "/api/v1/donations/ai-draft",
+                headers=donor_headers,
+                json={"photo_url": "", "notes_hint": "fish meal"},
+            )
+        assert res_gq.status_code == 200
+        data_gq = res_gq.json()
+        assert data_gq["extraction_source"] == "GROQ_FREE_VISION"
+        assert data_gq["suggested_veg_non_veg"] == "NON_VEG"
+        assert data_gq["model_name"] == settings.GROQ_VISION_MODEL
+
+        # 3. Zero-key expanded Kerala fallback when no keys & no image bytes
+        monkeypatch.setattr(settings, "GROQ_API_KEY", "")
+        for hint, expected_name, expected_cat, expected_veg in [
+            ("hot appam and veg stew", "Appam & Vegetable Stew", "COOKED_MEALS", "VEG"),
+            ("puttu with kadala", "Puttu & Kadala Curry", "COOKED_MEALS", "VEG"),
+            ("meen curry rice", "Kerala Fish Curry & Rice", "COOKED_MEALS", "NON_VEG"),
+            ("fresh curd and paneer", "Dairy Products (Milk / Curd / Paneer)", "DAIRY_AND_PRODUCE", "VEG"),
+            ("sealed dry flour packets", "Sealed Dry Provisions / Packaged Food", "PACKAGED_FOOD", "VEG"),
+        ]:
+            fb = await client.post(
+                "/api/v1/donations/ai-draft",
+                headers=donor_headers,
+                json={"photo_url": "", "notes_hint": hint},
+            )
+            assert fb.status_code == 200
+            body = fb.json()
+            assert body["extraction_source"] == "LOCAL_FOOD_DETECTOR"
+            assert body["food_name"] == expected_name
+            assert body["suggested_category"] == expected_cat
+            assert body["suggested_veg_non_veg"] == expected_veg
+
+        # 4. Zero-key local ONNX model path with a real 224x224 JPEG (mocked inference for speed/determinism)
+        import io
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new("RGB", (128, 128), color=(210, 140, 60)).save(buf, format="JPEG")
+        real_jpeg_bytes = buf.getvalue()
+
+        up_real = await client.post(
+            "/api/v1/donations/upload-photo",
+            headers=donor_headers,
+            files={"file": ("samosa_plate.jpg", real_jpeg_bytes, "image/jpeg")},
+        )
+        assert up_real.status_code == 201
+        real_photo_url = up_real.json()["photo_url"]
+
+        fake_preds = [
+            {"label": "samosa", "display_name": "Samosa (Savory Pastry)", "confidence": 0.94, "category": "COOKED_MEALS", "veg_non_veg": "VEG"},
+            {"label": "spring_rolls", "display_name": "Spring Rolls / Savory Rolls", "confidence": 0.04, "category": "COOKED_MEALS", "veg_non_veg": "VEG"},
+            {"label": "dumplings", "display_name": "Dumplings", "confidence": 0.02, "category": "COOKED_MEALS", "veg_non_veg": "NON_VEG"},
+        ]
+        with patch("backend.app.services.ai_vision._run_local_onnx_inference", return_value=fake_preds):
+            onnx_res = await client.post(
+                "/api/v1/donations/ai-draft",
+                headers=donor_headers,
+                json={"photo_url": real_photo_url, "notes_hint": ""},
+            )
+        assert onnx_res.status_code == 200
+        onnx_data = onnx_res.json()
+        assert onnx_data["extraction_source"] == "LOCAL_ONNX_FOOD101"
+        assert onnx_data["food_name"] == "Samosa (Savory Pastry)"
+        assert onnx_data["confidence"] == 0.94
+        assert len(onnx_data["top_predictions"]) == 3
+        assert onnx_data["model_name"] == "swin-finetuned-food101-ONNX (int8)"
+        assert onnx_data["is_human_verified_required"] is True
+        assert "ADVISORY DRAFT ONLY" in onnx_data["disclaimer"]
+
+        # 4b. When local ONNX model files are installed, run genuine pixel inference end-to-end
+        model_file = Path(settings.LOCAL_ONNX_MODEL_DIR) / "model_int8.onnx"
+        if model_file.is_file():
+            live_res = await client.post(
+                "/api/v1/donations/ai-draft",
+                headers=donor_headers,
+                json={"photo_url": real_photo_url, "notes_hint": "evening samosa snacks"},
+            )
+            assert live_res.status_code == 200
+            live_data = live_res.json()
+            assert live_data["extraction_source"] == "LOCAL_ONNX_FOOD101"
+            assert live_data["confidence"] is not None
+            assert 0.0 <= live_data["confidence"] <= 1.0
+            assert len(live_data["top_predictions"]) == 3

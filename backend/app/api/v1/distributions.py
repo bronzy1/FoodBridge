@@ -204,6 +204,11 @@ async def create_direct_volunteer_claim(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Donation has unresolved safety flags and cannot be claimed.",
             )
+        if (getattr(donation, "allowed_pathways", None) or "BOTH").upper() == "ORGANIZATION":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Donor restricted this listing to recipient organizations only.",
+            )
         if req.claimed_quantity > donation.available_quantity:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -333,6 +338,15 @@ async def create_distribution_batch(
     Logs a distribution batch to an anonymized RecipientGroup while strictly enforcing
     that total batched quantity cannot exceed collected (volunteer) or delivered (NGO) quantity.
     """
+    async with _claim_mutex:
+        return await _create_distribution_batch_locked(req, current_user, db)
+
+
+async def _create_distribution_batch_locked(
+    req: DistributionBatchCreateRequest,
+    current_user: User,
+    db: AsyncSession,
+) -> DistributionBatchResponse:
     alloc_res = await db.execute(select(DonationClaim).where(DonationClaim.id == req.allocation_id))
     allocation = alloc_res.scalar_one_or_none()
     if not allocation:

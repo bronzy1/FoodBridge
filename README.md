@@ -74,7 +74,7 @@ Every match exposes its per-factor breakdown and plain-language explanation so d
 ## 5. Tech Stack
 
 ### Android Client (`/android`)
-- **Platform:** Native Android (Kotlin, `minSdk = 24`, `compileSdk / targetSdk = 34`, current release `v2.0.1`)
+- **Platform:** Native Android (Kotlin, `minSdk = 24`, `compileSdk / targetSdk = 34`, current release `v2.0.2`)
 - **UI:** Jetpack Compose + Material 3 (PRD v2.0 tokens, Light/Dark, reduced motion)
 - **Architecture:** MVVM + Coroutines / `StateFlow` + `AppContainer` DI
 - **Networking & Storage:** Retrofit 2 / OkHttp 3 (JWT auth) + Room v2 offline read cache

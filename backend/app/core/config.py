@@ -8,7 +8,7 @@ DEFAULT_SQLITE_DB = BACKEND_DIR / "foodbridge.db"
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "FoodBridge"
-    VERSION: str = "2.0.1"
+    VERSION: str = "2.0.2"
     ENVIRONMENT: str = "development"
     API_V1_STR: str = "/api/v1"
     DEFAULT_CITY: str = "Thiruvananthapuram"
@@ -52,9 +52,17 @@ class Settings(BaseSettings):
     # CORS: keep empty for the native Android client. Set explicit web origins only when needed.
     BACKEND_CORS_ORIGINS: List[str] = []
     
-    # Listing Draft Helper (optional external vision model; human verification mandatory)
+    # Listing Draft Helper (multi-tier free vision pipeline; human verification mandatory)
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
+    OPENROUTER_API_KEY: str = ""
+    OPENROUTER_VISION_MODEL: str = "openrouter/free"
+    GROQ_API_KEY: str = ""
+    GROQ_VISION_MODEL: str = "meta-llama/llama-4-scout-17b-16e-instruct"
+    LOCAL_ONNX_ENABLED: bool = True
+    LOCAL_ONNX_AUTO_DOWNLOAD: bool = True
+    LOCAL_ONNX_MODEL_DIR: str = str(BACKEND_DIR / "models" / "food101_swin")
+    LOCAL_ONNX_MIN_CONFIDENCE: float = 0.20
     UPLOADS_DIR: str = str(BACKEND_DIR / "uploads")
     MAX_PHOTO_UPLOAD_BYTES: int = 10 * 1024 * 1024  # 10 MB
 

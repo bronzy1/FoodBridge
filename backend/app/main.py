@@ -1,6 +1,10 @@
+import math
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
 from backend.app.core.config import settings
@@ -71,13 +75,62 @@ if settings.BACKEND_CORS_ORIGINS:
     )
 
 
+def _sanitize_json_value(value):
+    """Replace non-finite floats so validation errors never crash JSON encoding."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _sanitize_json_value(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_json_value(v) for v in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def safe_validation_exception_handler(request: Request, exc: RequestValidationError):
+    errors = _sanitize_json_value(exc.errors())
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
+
+
+MAX_JSON_BODY_BYTES = 1 * 1024 * 1024
+MAX_UPLOAD_BODY_BYTES = settings.MAX_PHOTO_UPLOAD_BYTES + 2 * 1024 * 1024
+
+
 @app.middleware("http")
 async def add_security_headers(request, call_next):
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "camera=(self), geolocation=(self), microphone=()")
+    response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+    if settings.ENVIRONMENT.lower() in {"production", "prod"}:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
+
+
+@app.middleware("http")
+async def limit_request_body_size(request, call_next):
+    if request.method in {"POST", "PUT", "PATCH"}:
+        raw_length = request.headers.get("content-length")
+        if raw_length:
+            try:
+                content_length = int(raw_length)
+            except ValueError:
+                content_length = 0
+            max_bytes = (
+                MAX_UPLOAD_BODY_BYTES
+                if request.url.path.endswith("/donations/upload-photo")
+                else MAX_JSON_BODY_BYTES
+            )
+            if content_length > max_bytes:
+                from fastapi.responses import JSONResponse
+
+                return JSONResponse(
+                    status_code=413,
+                    content={"detail": "Request body is too large."},
+                )
+    return await call_next(request)
 
 # Include v1 Routers
 api_v1 = f"{settings.API_V1_STR}"

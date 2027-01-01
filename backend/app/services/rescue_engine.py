@@ -653,6 +653,14 @@ class RescuePriorityEngine:
                 rejection_reason="UNRESOLVED_SAFETY_FLAGS",
             )
 
+        if (getattr(donation, "allowed_pathways", None) or "BOTH").strip().upper() == "ORGANIZATION":
+            return VolunteerCandidateScore(
+                volunteer_user, volunteer_profile, 0.0, 0.0, 0, 0, {}, {},
+                "Excluded: Donor restricted this listing to recipient organizations only.",
+                hard_filter_passed=False,
+                rejection_reason="PATHWAY_NOT_ALLOWED",
+            )
+
         vol_lat = volunteer_profile.current_lat if volunteer_profile.current_lat is not None else settings.DEFAULT_LAT
         vol_lon = volunteer_profile.current_lon if volunteer_profile.current_lon is not None else settings.DEFAULT_LON
         dist_km = haversine_distance_km(donation.latitude, donation.longitude, vol_lat, vol_lon)

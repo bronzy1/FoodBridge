@@ -179,7 +179,7 @@ async def get_individual_recipient_profile_restricted(
             DonationClaim.claim_status.in_(["CONFIRMED", "PICKUP_SCHEDULED", "PICKUP_IN_PROGRESS", "COLLECTED", "IN_TRANSIT"]),
         )
     )
-    if active_task_claim.scalar_one_or_none() is not None:
+    if active_task_claim.first() is not None:
         return _mask_individual_profile(profile, reveal_private=True)
 
     raise HTTPException(

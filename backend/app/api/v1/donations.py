@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 import uuid
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.core.config import settings
@@ -38,8 +38,12 @@ from backend.app.services.ai_vision import (
 from backend.app.services.state_machine import DonationStateMachine
 from backend.app.services.audit_logger import AuditLogger
 from backend.app.services.notifications import NotificationHub
+from backend.app.core.rate_limit import RATE_LIMITER, client_ip
 
 router = APIRouter(prefix="/donations", tags=["Donations"])
+PUBLIC_LISTING_STATES = {"AVAILABLE", "MATCHED", "PARTIALLY_CLAIMED", "REQUESTED"}
+MAX_PHOTO_URLS = 10
+MAX_PHOTO_URL_LENGTH = 500
 
 ALLOWED_FOOD_SOURCE_TYPES = {"HOMEMADE", "PACKAGED_UNOPENED", "COMMERCIAL_PREPARED"}
 ALLOWED_STORAGE_CONDITIONS = {"HEATED_WARMER", "REFRIGERATED", "FROZEN", "AMBIENT"}
@@ -176,6 +180,7 @@ async def _assert_donation_owner(
 
 @router.post("/upload-photo", response_model=PhotoUploadResponse, status_code=status.HTTP_201_CREATED)
 async def upload_donation_photo(
+    request: Request,
     file: UploadFile = File(...),
     current_user: User = Depends(require_roles(["DONOR", "INDIVIDUAL", "ADMIN"])),
 ):
@@ -183,6 +188,7 @@ async def upload_donation_photo(
     Accepts a JPEG, PNG, or WebP food photo upload, validates its size and magic bytes,
     persists it under uploads/donations/, and returns the static /uploads/... path.
     """
+    RATE_LIMITER.check(f"upload-photo:{current_user.id}", limit=20, window_seconds=300)
     contents = await file.read(settings.MAX_PHOTO_UPLOAD_BYTES + 1)
     mime_type, ext = _validate_image_upload(contents, file.content_type)
 
@@ -210,6 +216,7 @@ async def analyze_photo_draft(
     Analyzes food photo to draft food items, estimated portions, and advisory notes.
     SAFETY RULE: Output is strictly advisory. Human donor confirmation is mandatory.
     """
+    RATE_LIMITER.check(f"ai-draft:{current_user.id}", limit=30, window_seconds=300)
     result = await AIVisionService.analyze_food_photo(req.photo_url, req.notes_hint)
     return AIDraftItemExtraction(**result)
 
@@ -221,6 +228,19 @@ async def create_donation_draft(
     db: AsyncSession = Depends(get_db),
 ):
     is_individual = current_user.role == "INDIVIDUAL"
+    if req.photo_urls:
+        if len(req.photo_urls) > MAX_PHOTO_URLS:
+            raise HTTPException(status_code=400, detail=f"At most {MAX_PHOTO_URLS} photo URLs are allowed.")
+        for p_url in req.photo_urls:
+            if (
+                not isinstance(p_url, str)
+                or len(p_url) > MAX_PHOTO_URL_LENGTH
+                or not (p_url.startswith("/uploads/") or p_url.startswith("https://"))
+            ):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Photo URLs must be /uploads/ paths or https:// URLs.",
+                )
     normalized_source = _validate_food_source_and_safety(req, is_individual=is_individual)
     normalized_pathway = (req.allowed_pathways or "BOTH").strip().upper()
     if normalized_pathway not in ALLOWED_PATHWAYS:
@@ -649,11 +669,31 @@ async def report_donation_safety_concern(
     Reports a food safety, labeling, or trust concern against a published donation.
     Increments `safety_flag_count` so RescuePriorityEngine excludes the listing pending Admin review.
     """
+    RATE_LIMITER.check(f"safety-report:{current_user.id}", limit=20, window_seconds=600)
     stmt = select(Donation).where(Donation.id == donation_id)
     res = await db.execute(stmt)
     donation = res.scalar_one_or_none()
     if not donation:
         raise HTTPException(status_code=404, detail="Donation not found.")
+
+    if donation.state not in PUBLIC_LISTING_STATES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only live, published donations can be reported for safety review.",
+        )
+
+    existing_flag = await db.execute(
+        select(SafetyFlag.id).where(
+            SafetyFlag.donation_id == donation.id,
+            SafetyFlag.reported_by_user_id == current_user.id,
+            SafetyFlag.is_resolved == False,  # noqa: E712
+        )
+    )
+    if existing_flag.scalar_one_or_none() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="You already have an open safety report on this donation.",
+        )
 
     severity = req.severity.strip().upper()
     if severity not in ALLOWED_SAFETY_SEVERITIES:
@@ -756,9 +796,18 @@ async def list_donations(
             stmt = stmt.where(Donation.state == state.upper())
     else:
         if state:
-            stmt = stmt.where(Donation.state == state.upper())
+            requested_state = state.strip().upper()
+            if current_user.role != "ADMIN" and requested_state not in PUBLIC_LISTING_STATES:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="You are not authorized to list non-public donation states.",
+                )
+            stmt = stmt.where(Donation.state == requested_state)
         else:
-            stmt = stmt.where(Donation.state.in_(["AVAILABLE", "MATCHED", "PARTIALLY_CLAIMED"]))
+            if current_user.role == "ADMIN":
+                stmt = stmt.where(Donation.state.in_(["AVAILABLE", "MATCHED", "PARTIALLY_CLAIMED"]))
+            else:
+                stmt = stmt.where(Donation.state.in_(["AVAILABLE", "MATCHED", "PARTIALLY_CLAIMED", "REQUESTED"]))
 
         if current_user.role == "RECIPIENT":
             stmt = stmt.where(Donation.allowed_pathways.in_(["ORGANIZATION", "BOTH"]))
@@ -839,7 +888,7 @@ async def get_donation_detail(
                 or_(*claim_participant_filters),
             )
         )
-        has_active_claim = claim_res.scalar_one_or_none() is not None
+        has_active_claim = claim_res.first() is not None
 
         # Unrelated users may view live, published listings only. Drafts and closed
         # listings stay private to their owner, admin, and claim participants.
@@ -887,7 +936,7 @@ async def get_donation_traceability(
                 or_(*participant_filters),
             )
         )
-        is_authorized = claim_res.scalar_one_or_none() is not None
+        is_authorized = claim_res.first() is not None
     if not is_authorized:
         raise HTTPException(status_code=403, detail="Not authorized to view this traceability log.")
 

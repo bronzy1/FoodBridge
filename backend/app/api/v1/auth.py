@@ -14,6 +14,7 @@ from backend.app.schemas.dtos import (
     UserProfileResponse,
 )
 from backend.app.api.deps import get_current_user
+from backend.app.core.rate_limit import RATE_LIMITER, client_ip
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 ALLOWED_ROLES = {"DONOR", "INDIVIDUAL", "INDIVIDUAL_RECIPIENT", "BUSINESS", "ORGANIZATION", "RECIPIENT", "VOLUNTEER"}
@@ -53,7 +54,8 @@ def _record_login_failure(key: str) -> None:
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-async def register_user(req: UserRegisterRequest, db: AsyncSession = Depends(get_db)):
+async def register_user(req: UserRegisterRequest, request: Request, db: AsyncSession = Depends(get_db)):
+    RATE_LIMITER.check(f"register:{client_ip(request)}", limit=30, window_seconds=600)
     raw_role = req.role.strip().upper()
     if raw_role not in ALLOWED_ROLES:
         raise HTTPException(

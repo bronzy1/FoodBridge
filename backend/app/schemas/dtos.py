@@ -3,6 +3,11 @@ from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, EmailStr, Field
 
 
+class StrictInputModel(BaseModel):
+    """Rejects NaN and Infinity values on numeric request fields."""
+    model_config = {"allow_inf_nan": False}
+
+
 # ==========================================
 # AUTH SCHEMAS
 # ==========================================
@@ -46,24 +51,24 @@ class UserProfileResponse(BaseModel):
 # ==========================================
 # ORGANIZATION SCHEMAS
 # ==========================================
-class OrganizationCreateRequest(BaseModel):
-    name: str = Field(..., json_schema_extra={"example": "Azad Hotel & Bakery"})
-    org_type: str = Field(..., json_schema_extra={"example": "RESTAURANT"})
-    role_type: str = Field(..., json_schema_extra={"example": "DONOR"})  # DONOR, BUSINESS, ORGANIZATION, RECIPIENT
-    donor_category: Optional[str] = Field(None, json_schema_extra={"example": "BUSINESS"})  # BUSINESS, ORGANIZATION (required FSSAI for donors)
-    fssai_license_number: Optional[str] = Field(None, json_schema_extra={"example": "11322007000123"})
-    darpan_registration_id: Optional[str] = None
-    address_line1: str = Field(..., json_schema_extra={"example": "Palayam Junction"})
-    address_line2: Optional[str] = None
-    city: str = Field("Thiruvananthapuram", json_schema_extra={"example": "Thiruvananthapuram"})
-    state: str = Field("Kerala", json_schema_extra={"example": "Kerala"})
-    pincode: str = Field("695034", json_schema_extra={"example": "695034"})
-    latitude: float = Field(..., json_schema_extra={"example": 8.5060})
-    longitude: float = Field(..., json_schema_extra={"example": 76.9569})
-    contact_phone: str = Field(..., json_schema_extra={"example": "+919847099999"})
-    contact_email: Optional[str] = None
-    operating_hours_start: str = Field("08:00", json_schema_extra={"example": "08:00"})
-    operating_hours_end: str = Field("22:00", json_schema_extra={"example": "22:00"})
+class OrganizationCreateRequest(StrictInputModel):
+    name: str = Field(..., min_length=2, max_length=200, json_schema_extra={"example": "Azad Hotel & Bakery"})
+    org_type: str = Field(..., min_length=2, max_length=50, json_schema_extra={"example": "RESTAURANT"})
+    role_type: str = Field(..., min_length=2, max_length=30, json_schema_extra={"example": "DONOR"})  # DONOR, BUSINESS, ORGANIZATION, RECIPIENT
+    donor_category: Optional[str] = Field(None, max_length=30, json_schema_extra={"example": "BUSINESS"})  # BUSINESS, ORGANIZATION (required FSSAI for donors)
+    fssai_license_number: Optional[str] = Field(None, max_length=30, json_schema_extra={"example": "11322007000123"})
+    darpan_registration_id: Optional[str] = Field(None, max_length=50)
+    address_line1: str = Field(..., min_length=2, max_length=255, json_schema_extra={"example": "Palayam Junction"})
+    address_line2: Optional[str] = Field(None, max_length=255)
+    city: str = Field("Thiruvananthapuram", max_length=100, json_schema_extra={"example": "Thiruvananthapuram"})
+    state: str = Field("Kerala", max_length=100, json_schema_extra={"example": "Kerala"})
+    pincode: str = Field("695034", max_length=10, json_schema_extra={"example": "695034"})
+    latitude: float = Field(..., ge=-90, le=90, json_schema_extra={"example": 8.5060})
+    longitude: float = Field(..., ge=-180, le=180, json_schema_extra={"example": 76.9569})
+    contact_phone: str = Field(..., min_length=5, max_length=20, json_schema_extra={"example": "+919847099999"})
+    contact_email: Optional[str] = Field(None, max_length=100)
+    operating_hours_start: str = Field("08:00", max_length=10, json_schema_extra={"example": "08:00"})
+    operating_hours_end: str = Field("22:00", max_length=10, json_schema_extra={"example": "22:00"})
 
     # Recipient-specific capacity options (if role_type == RECIPIENT)
     daily_expected_demand_meals: Optional[int] = 100
@@ -96,13 +101,13 @@ class OrganizationResponse(BaseModel):
 
 
 class VerificationSubmitRequest(BaseModel):
-    document_type: str = Field(..., json_schema_extra={"example": "FSSAI_LICENSE"})
-    document_url: str = Field(..., json_schema_extra={"example": "https://storage.foodbridge.in/docs/license-123.pdf"})
+    document_type: str = Field(..., min_length=2, max_length=50, json_schema_extra={"example": "FSSAI_LICENSE"})
+    document_url: str = Field(..., min_length=5, max_length=1000, json_schema_extra={"example": "https://storage.foodbridge.in/docs/license-123.pdf"})
 
 
 class VerificationReviewRequest(BaseModel):
     approved: bool
-    reviewer_notes: Optional[str] = None
+    reviewer_notes: Optional[str] = Field(None, max_length=1000)
 
 
 # ==========================================
@@ -116,8 +121,8 @@ class PhotoUploadResponse(BaseModel):
 
 
 class AIDraftAnalysisRequest(BaseModel):
-    photo_url: str
-    notes_hint: Optional[str] = None
+    photo_url: str = Field(..., max_length=2000)
+    notes_hint: Optional[str] = Field(None, max_length=1000)
 
 
 class AIDraftItemExtraction(BaseModel):
@@ -130,32 +135,36 @@ class AIDraftItemExtraction(BaseModel):
     advisory_notes: str
     disclaimer: str = "Listing Draft Helper only. Human donor verification is mandatory; does not certify food safety."
     extraction_source: str = "LOCAL_FOOD_DETECTOR"
+    is_human_verified_required: bool = True
+    confidence: Optional[float] = None
+    top_predictions: List[Dict[str, Any]] = Field(default_factory=list)
+    model_name: Optional[str] = None
 
 
-class DonationCreateDraftRequest(BaseModel):
-    title: str = Field(..., json_schema_extra={"example": "Surplus Vegetable Biryani & Kurma"})
-    food_category: str = Field("COOKED_MEALS", json_schema_extra={"example": "COOKED_MEALS"})
-    food_source_type: str = Field("COMMERCIAL_PREPARED", json_schema_extra={"example": "COMMERCIAL_PREPARED"})  # HOMEMADE, PACKAGED_UNOPENED, COMMERCIAL_PREPARED
+class DonationCreateDraftRequest(StrictInputModel):
+    title: str = Field(..., min_length=2, max_length=200, json_schema_extra={"example": "Surplus Vegetable Biryani & Kurma"})
+    food_category: str = Field("COOKED_MEALS", max_length=40, json_schema_extra={"example": "COOKED_MEALS"})
+    food_source_type: str = Field("COMMERCIAL_PREPARED", max_length=40, json_schema_extra={"example": "COMMERCIAL_PREPARED"})  # HOMEMADE, PACKAGED_UNOPENED, COMMERCIAL_PREPARED
     is_unopened_packaged: Optional[bool] = None
     package_expiry_date: Optional[datetime] = None
-    donor_display_label: Optional[str] = None
-    veg_non_veg: str = Field("VEG", json_schema_extra={"example": "VEG"})
-    total_quantity: float = Field(..., gt=0, json_schema_extra={"example": 100.0})
-    unit: str = Field("PORTIONS", json_schema_extra={"example": "PORTIONS"})
-    estimated_portions: int = Field(..., gt=0, json_schema_extra={"example": 100})
+    donor_display_label: Optional[str] = Field(None, max_length=150)
+    veg_non_veg: str = Field("VEG", max_length=20, json_schema_extra={"example": "VEG"})
+    total_quantity: float = Field(..., gt=0, le=1000000, json_schema_extra={"example": 100.0})
+    unit: str = Field("PORTIONS", max_length=20, json_schema_extra={"example": "PORTIONS"})
+    estimated_portions: int = Field(..., gt=0, le=1000000, json_schema_extra={"example": 100})
     preparation_timestamp: datetime
     consume_by_timestamp: datetime
     pickup_start_timestamp: datetime
     pickup_end_timestamp: datetime
-    storage_condition_declared: str = Field("HEATED_WARMER", json_schema_extra={"example": "HEATED_WARMER"})
-    allergens_declared: List[str] = Field(default_factory=list, json_schema_extra={"example": ["DAIRY", "NUTS"]})
-    pickup_address: str = Field(..., json_schema_extra={"example": "Azad Hotel & Bakery, Palayam, Thiruvananthapuram"})
-    latitude: float = Field(..., json_schema_extra={"example": 8.5060})
-    longitude: float = Field(..., json_schema_extra={"example": 76.9569})
+    storage_condition_declared: str = Field("HEATED_WARMER", max_length=50, json_schema_extra={"example": "HEATED_WARMER"})
+    allergens_declared: List[str] = Field(default_factory=list, max_length=30, json_schema_extra={"example": ["DAIRY", "NUTS"]})
+    pickup_address: str = Field(..., min_length=2, max_length=300, json_schema_extra={"example": "Azad Hotel & Bakery, Palayam, Thiruvananthapuram"})
+    latitude: float = Field(..., ge=-90, le=90, json_schema_extra={"example": 8.5060})
+    longitude: float = Field(..., ge=-180, le=180, json_schema_extra={"example": 76.9569})
     donor_dropoff_possible: bool = False
-    allowed_pathways: str = Field("BOTH", json_schema_extra={"example": "BOTH"})  # ORGANIZATION, INDIVIDUAL, BOTH
-    additional_notes: Optional[str] = None
-    photo_urls: Optional[List[str]] = []
+    allowed_pathways: str = Field("BOTH", max_length=20, json_schema_extra={"example": "BOTH"})  # ORGANIZATION, INDIVIDUAL, BOTH
+    additional_notes: Optional[str] = Field(None, max_length=2000)
+    photo_urls: Optional[List[str]] = Field(default_factory=list, max_length=10)
 
 
 class DonationConfirmPublishRequest(BaseModel):
@@ -164,7 +173,7 @@ class DonationConfirmPublishRequest(BaseModel):
 
 
 class DonationCancelRequest(BaseModel):
-    reason: str = Field(..., min_length=3, description="Reason for cancelling the donation")
+    reason: str = Field(..., min_length=3, max_length=1000, description="Reason for cancelling the donation")
 
 
 class DonationUpdateRequest(BaseModel):
@@ -173,18 +182,18 @@ class DonationUpdateRequest(BaseModel):
     pickup_start_timestamp: Optional[datetime] = None
     pickup_end_timestamp: Optional[datetime] = None
     consume_by_timestamp: Optional[datetime] = None
-    storage_condition_declared: Optional[str] = None
-    pickup_address: Optional[str] = None
+    storage_condition_declared: Optional[str] = Field(None, max_length=50)
+    pickup_address: Optional[str] = Field(None, min_length=2, max_length=300)
     donor_dropoff_possible: Optional[bool] = None
-    allowed_pathways: Optional[str] = None
-    additional_notes: Optional[str] = None
-    edit_reason: str = Field("Donor updated listing details.", min_length=3)
+    allowed_pathways: Optional[str] = Field(None, max_length=20)
+    additional_notes: Optional[str] = Field(None, max_length=2000)
+    edit_reason: str = Field("Donor updated listing details.", min_length=3, max_length=1000)
 
 
 class DonationSafetyReportRequest(BaseModel):
-    flag_type: str = Field("FOOD_SAFETY_CONCERN", min_length=3)
-    severity: str = Field("HIGH")
-    description: str = Field(..., min_length=5, description="Details of the safety or trust concern")
+    flag_type: str = Field("FOOD_SAFETY_CONCERN", min_length=3, max_length=50)
+    severity: str = Field("HIGH", max_length=20)
+    description: str = Field(..., min_length=5, max_length=2000, description="Details of the safety or trust concern")
 
 
 class SafetyFlagResponse(BaseModel):
@@ -243,10 +252,10 @@ class DonationResponse(BaseModel):
 # ==========================================
 # CLAIM SCHEMAS
 # ==========================================
-class ClaimCreateRequest(BaseModel):
-    claimed_quantity: float = Field(..., gt=0, json_schema_extra={"example": 40.0})
-    claimed_portions: int = Field(..., gt=0, json_schema_extra={"example": 40})
-    transport_mode: str = Field("RECIPIENT_PICKUP", json_schema_extra={"example": "RECIPIENT_PICKUP"})
+class ClaimCreateRequest(StrictInputModel):
+    claimed_quantity: float = Field(..., gt=0, le=1000000, json_schema_extra={"example": 40.0})
+    claimed_portions: int = Field(..., gt=0, le=1000000, json_schema_extra={"example": 40})
+    transport_mode: str = Field("RECIPIENT_PICKUP", max_length=40, json_schema_extra={"example": "RECIPIENT_PICKUP"})
     estimated_pickup_time: Optional[datetime] = None
 
 
@@ -279,14 +288,15 @@ class ClaimResponse(BaseModel):
     created_at: datetime
 
 
-class HandoverVerificationRequest(BaseModel):
+class HandoverVerificationRequest(StrictInputModel):
     accepted: bool
-    rejection_reason: Optional[str] = None
-    temperature_reading_celsius: Optional[float] = None
+    rejection_reason: Optional[str] = Field(None, max_length=1000)
+    temperature_reading_celsius: Optional[float] = Field(None, ge=-50, le=100)
     sanitary_condition_verified: bool = True
-    recipient_signature_name: str = Field(..., json_schema_extra={"example": "Fr. Mathews George"})
+    recipient_signature_name: str = Field(..., min_length=2, max_length=120, json_schema_extra={"example": "Fr. Mathews George"})
     verifier_role: str = Field(
         "RECIPIENT",
+        max_length=40,
         json_schema_extra={"example": "TRUSTED_VERIFIER"},
     )  # RECIPIENT, TRUSTED_VERIFIER, INDIVIDUAL_RECIPIENT, VOLUNTEER_WITNESS
 
@@ -309,9 +319,9 @@ class RankedOfferResponse(BaseModel):
 
 
 class AdminRankingOverrideRequest(BaseModel):
-    recipient_org_id: str
-    reason_code: str = Field(..., json_schema_extra={"example": "SHELTER_ACUTE_EMERGENCY"})
-    notes: str
+    recipient_org_id: str = Field(..., min_length=2, max_length=64)
+    reason_code: str = Field(..., min_length=2, max_length=80, json_schema_extra={"example": "SHELTER_ACUTE_EMERGENCY"})
+    notes: str = Field(..., max_length=1000)
 
 
 # ==========================================
@@ -362,14 +372,14 @@ class ImpactMetricsResponse(BaseModel):
 # ==========================================
 # VOLUNTEER & DUAL-CHANNEL DISTRIBUTION SCHEMAS
 # ==========================================
-class VolunteerProfileCreateRequest(BaseModel):
-    vehicle_type: str = "TWO_WHEELER"
-    max_carrying_capacity_kg: float = Field(25.0, gt=0)
-    service_radius_km: float = Field(12.0, gt=0)
-    current_lat: Optional[float] = 8.5241
-    current_lon: Optional[float] = 76.9366
-    id_document_type: str = "DRIVING_LICENSE"
-    id_document_url: str = Field(..., min_length=3)
+class VolunteerProfileCreateRequest(StrictInputModel):
+    vehicle_type: str = Field("TWO_WHEELER", max_length=40)
+    max_carrying_capacity_kg: float = Field(25.0, gt=0, le=1000)
+    service_radius_km: float = Field(12.0, gt=0, le=200)
+    current_lat: Optional[float] = Field(8.5241, ge=-90, le=90)
+    current_lon: Optional[float] = Field(76.9366, ge=-180, le=180)
+    id_document_type: str = Field("DRIVING_LICENSE", max_length=50)
+    id_document_url: str = Field(..., min_length=3, max_length=1000)
     is_available: bool = True
 
 
@@ -397,19 +407,19 @@ class VolunteerProfileResponse(BaseModel):
 
 class VolunteerReviewRequest(BaseModel):
     approved: bool
-    reviewer_notes: Optional[str] = None
+    reviewer_notes: Optional[str] = Field(None, max_length=1000)
 
 
-class DirectVolunteerClaimRequest(BaseModel):
-    claimed_quantity: float = Field(..., gt=0)
-    claimed_portions: int = Field(..., gt=0)
-    recipient_group_id: Optional[str] = None
-    notes: Optional[str] = None
+class DirectVolunteerClaimRequest(StrictInputModel):
+    claimed_quantity: float = Field(..., gt=0, le=1000000)
+    claimed_portions: int = Field(..., gt=0, le=1000000)
+    recipient_group_id: Optional[str] = Field(None, max_length=64)
+    notes: Optional[str] = Field(None, max_length=1000)
 
 
 class TaskStatusUpdateRequest(BaseModel):
-    status: str  # COLLECTED, IN_TRANSIT, DELIVERED, DISTRIBUTED
-    notes: Optional[str] = None
+    status: str = Field(..., min_length=2, max_length=40)  # COLLECTED, IN_TRANSIT, DELIVERED, DISTRIBUTED
+    notes: Optional[str] = Field(None, max_length=1000)
 
 
 class DistributionTaskResponse(BaseModel):
@@ -443,14 +453,14 @@ class DistributionTaskResponse(BaseModel):
     created_at: Optional[datetime] = None
 
 
-class RecipientGroupCreateRequest(BaseModel):
-    name: str = Field(..., min_length=3)
-    area_label: str = Field(..., min_length=3)
-    community_type: str = "COMMUNITY_KITCHEN"
-    approximate_headcount: int = Field(25, gt=0)
-    dietary_notes: Optional[str] = None
-    latitude: float = 8.5060
-    longitude: float = 76.9569
+class RecipientGroupCreateRequest(StrictInputModel):
+    name: str = Field(..., min_length=3, max_length=120)
+    area_label: str = Field(..., min_length=3, max_length=120)
+    community_type: str = Field("COMMUNITY_KITCHEN", max_length=50)
+    approximate_headcount: int = Field(25, gt=0, le=1000000)
+    dietary_notes: Optional[str] = Field(None, max_length=1000)
+    latitude: float = Field(8.5060, ge=-90, le=90)
+    longitude: float = Field(76.9569, ge=-180, le=180)
 
 
 class RecipientGroupResponse(BaseModel):
@@ -467,12 +477,12 @@ class RecipientGroupResponse(BaseModel):
     created_at: datetime
 
 
-class DistributionBatchCreateRequest(BaseModel):
-    allocation_id: str
-    recipient_group_id: str
-    quantity_distributed: float = Field(..., gt=0)
-    estimated_portions: int = Field(..., gt=0)
-    notes: Optional[str] = None
+class DistributionBatchCreateRequest(StrictInputModel):
+    allocation_id: str = Field(..., min_length=2, max_length=64)
+    recipient_group_id: str = Field(..., min_length=2, max_length=64)
+    quantity_distributed: float = Field(..., gt=0, le=1000000)
+    estimated_portions: int = Field(..., gt=0, le=1000000)
+    notes: Optional[str] = Field(None, max_length=1000)
 
 
 class DistributionBatchResponse(BaseModel):
@@ -545,13 +555,13 @@ class VolunteerRankedOfferResponse(BaseModel):
 # ==========================================
 # PRD v2.0 INDIVIDUAL RECIPIENT, ESCALATION & AUDIT SCHEMAS
 # ==========================================
-class IndividualRecipientProfileRequest(BaseModel):
-    approximate_area: str = Field(..., min_length=3, json_schema_extra={"example": "Kazhakkoottam, Thiruvananthapuram"})
-    exact_address_private: Optional[str] = None
-    contact_phone_private: Optional[str] = None
-    preferred_latitude: Optional[float] = 8.5686
-    preferred_longitude: Optional[float] = 76.8731
-    service_radius_km: float = Field(10.0, gt=0)
+class IndividualRecipientProfileRequest(StrictInputModel):
+    approximate_area: str = Field(..., min_length=3, max_length=200, json_schema_extra={"example": "Kazhakkoottam, Thiruvananthapuram"})
+    exact_address_private: Optional[str] = Field(None, max_length=300)
+    contact_phone_private: Optional[str] = Field(None, min_length=5, max_length=32)
+    preferred_latitude: Optional[float] = Field(8.5686, ge=-90, le=90)
+    preferred_longitude: Optional[float] = Field(76.8731, ge=-180, le=180)
+    service_radius_km: float = Field(10.0, gt=0, le=200)
     delivery_preferences: Dict[str, Any] = Field(
         default_factory=lambda: {
             "veg_only": False,
@@ -587,14 +597,14 @@ class IndividualRecipientProfileResponse(BaseModel):
 
 class IndividualRecipientReviewRequest(BaseModel):
     approved: bool
-    reason: str = Field(..., min_length=3, description="Mandatory logged reason for admin decision (FR-24).")
+    reason: str = Field(..., min_length=3, max_length=1000, description="Mandatory logged reason for admin decision (FR-24).")
 
 
-class IndividualRecipientClaimRequest(BaseModel):
-    claimed_quantity: float = Field(..., gt=0)
-    claimed_portions: int = Field(..., gt=0)
-    transport_mode: str = Field("RECIPIENT_PICKUP")
-    notes: Optional[str] = None
+class IndividualRecipientClaimRequest(StrictInputModel):
+    claimed_quantity: float = Field(..., gt=0, le=1000000)
+    claimed_portions: int = Field(..., gt=0, le=1000000)
+    transport_mode: str = Field("RECIPIENT_PICKUP", max_length=40)
+    notes: Optional[str] = Field(None, max_length=1000)
 
 
 class IndividualRankedOfferResponse(BaseModel):
@@ -611,20 +621,20 @@ class IndividualRankedOfferResponse(BaseModel):
 
 
 class TaskFailureReportRequest(BaseModel):
-    reason: str = Field(..., min_length=3, description="Mandatory reason describing failed delivery or handoff.")
+    reason: str = Field(..., min_length=3, max_length=1000, description="Mandatory reason describing failed delivery or handoff.")
     reassign_to_pool: bool = True
     escalate_to_admin: bool = True
 
 
 class AdminTaskReassignRequest(BaseModel):
-    reason: str = Field(..., min_length=3, description="Mandatory logged reason for task reassignment (FR-24).")
-    assign_volunteer_user_id: Optional[str] = None
+    reason: str = Field(..., min_length=3, max_length=1000, description="Mandatory logged reason for task reassignment (FR-24).")
+    assign_volunteer_user_id: Optional[str] = Field(None, max_length=64)
 
 
 class AdminFlagDonationRequest(BaseModel):
-    reason: str = Field(..., min_length=3, description="Mandatory logged reason for flagging donation.")
-    flag_type: str = "ADMIN_REVIEW"
-    severity: str = "HIGH"
+    reason: str = Field(..., min_length=3, max_length=1000, description="Mandatory logged reason for flagging donation.")
+    flag_type: str = Field("ADMIN_REVIEW", max_length=50)
+    severity: str = Field("HIGH", max_length=20)
 
 
 class StatusEventResponse(BaseModel):
