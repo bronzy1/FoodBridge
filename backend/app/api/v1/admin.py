@@ -1,6 +1,6 @@
 from typing import List, Optional
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.core.database import get_db
@@ -191,7 +191,7 @@ async def override_ranking_with_reason(
 
 @router.get("/audit-logs")
 async def get_audit_logs(
-    limit: int = 50,
+    limit: int = Query(50, ge=1, le=200),
     current_user: User = Depends(require_roles(["ADMIN"])),
     db: AsyncSession = Depends(get_db),
 ):
@@ -508,7 +508,7 @@ async def admin_reassign_task(
 async def list_status_events(
     entity_type: Optional[str] = None,
     entity_id: Optional[str] = None,
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=200),
     current_user: User = Depends(require_roles(["ADMIN"])),
     db: AsyncSession = Depends(get_db),
 ):
@@ -524,7 +524,7 @@ async def list_status_events(
 
 @router.get("/actions", response_model=List[AdminActionResponse])
 async def list_admin_actions(
-    limit: int = 100,
+    limit: int = Query(100, ge=1, le=200),
     current_user: User = Depends(require_roles(["ADMIN"])),
     db: AsyncSession = Depends(get_db),
 ):

@@ -103,9 +103,22 @@ class NotificationHub:
         cls,
         db: AsyncSession,
         limit: int = 50,
+        user_id: Optional[str] = None,
+        phone_number: Optional[str] = None,
     ) -> List[NotificationRecord]:
         await cls.flush_pending_to_db(db)
         stmt = select(NotificationRecord).order_by(NotificationRecord.created_at.desc()).limit(limit)
+        if user_id is not None:
+            from sqlalchemy import and_, or_
+            stmt = stmt.where(
+                or_(
+                    NotificationRecord.user_id == user_id,
+                    and_(
+                        NotificationRecord.user_id.is_(None),
+                        NotificationRecord.recipient_phone == phone_number,
+                    ),
+                )
+            )
         res = await db.execute(stmt)
         return list(res.scalars().all())
 

@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 import uuid
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
@@ -816,23 +816,36 @@ async def get_donation_detail(
     if not donation:
         raise HTTPException(status_code=404, detail="Donation not found.")
 
-    is_owner = current_user.role == "ADMIN" or donation.created_by_user_id == current_user.id
+    org_res = await db.execute(select(Organization).where(Organization.owner_user_id == current_user.id))
+    caller_org = org_res.scalar_one_or_none()
+    is_owner = (
+        current_user.role == "ADMIN"
+        or donation.created_by_user_id == current_user.id
+        or (caller_org is not None and caller_org.id == donation.donor_org_id)
+    )
     has_active_claim = False
     if not is_owner:
-        org_res = await db.execute(select(Organization).where(Organization.owner_user_id == current_user.id))
-        caller_org = org_res.scalar_one_or_none()
-        if caller_org:
-            if caller_org.id == donation.donor_org_id:
-                is_owner = True
-            else:
-                claim_res = await db.execute(
-                    select(DonationClaim.id).where(
-                        DonationClaim.donation_id == donation.id,
-                        DonationClaim.recipient_org_id == caller_org.id,
-                        DonationClaim.claim_status != "CANCELLED",
-                    )
-                )
-                has_active_claim = claim_res.scalar_one_or_none() is not None
+        claim_participant_filters = [
+            DonationClaim.claimed_by_user_id == current_user.id,
+            DonationClaim.individual_recipient_user_id == current_user.id,
+            DonationClaim.volunteer_user_id == current_user.id,
+        ]
+        if caller_org is not None:
+            claim_participant_filters.append(DonationClaim.recipient_org_id == caller_org.id)
+        claim_res = await db.execute(
+            select(DonationClaim.id).where(
+                DonationClaim.donation_id == donation.id,
+                DonationClaim.claim_status != "CANCELLED",
+                or_(*claim_participant_filters),
+            )
+        )
+        has_active_claim = claim_res.scalar_one_or_none() is not None
+
+        # Unrelated users may view live, published listings only. Drafts and closed
+        # listings stay private to their owner, admin, and claim participants.
+        can_view_published = donation.state in {"AVAILABLE", "MATCHED", "PARTIALLY_CLAIMED", "REQUESTED"}
+        if not has_active_claim and not can_view_published:
+            raise HTTPException(status_code=403, detail="Not authorized to view this donation.")
 
     return _to_donation_response(
         donation,
@@ -847,6 +860,37 @@ async def get_donation_traceability(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    don_res = await db.execute(select(Donation).where(Donation.id == donation_id))
+    donation = don_res.scalar_one_or_none()
+    if not donation:
+        raise HTTPException(status_code=404, detail="Donation not found.")
+
+    org_res = await db.execute(select(Organization).where(Organization.owner_user_id == current_user.id))
+    caller_org = org_res.scalar_one_or_none()
+    is_authorized = (
+        current_user.role == "ADMIN"
+        or donation.created_by_user_id == current_user.id
+        or (caller_org is not None and donation.donor_org_id == caller_org.id)
+    )
+    if not is_authorized:
+        participant_filters = [
+            DonationClaim.claimed_by_user_id == current_user.id,
+            DonationClaim.individual_recipient_user_id == current_user.id,
+            DonationClaim.volunteer_user_id == current_user.id,
+        ]
+        if caller_org is not None:
+            participant_filters.append(DonationClaim.recipient_org_id == caller_org.id)
+        claim_res = await db.execute(
+            select(DonationClaim.id).where(
+                DonationClaim.donation_id == donation.id,
+                DonationClaim.claim_status != "CANCELLED",
+                or_(*participant_filters),
+            )
+        )
+        is_authorized = claim_res.scalar_one_or_none() is not None
+    if not is_authorized:
+        raise HTTPException(status_code=403, detail="Not authorized to view this traceability log.")
+
     stmt = select(DonationTraceability).where(DonationTraceability.donation_id == donation_id)
     res = await db.execute(stmt)
     trace = res.scalar_one_or_none()

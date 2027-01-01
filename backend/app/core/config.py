@@ -8,7 +8,7 @@ DEFAULT_SQLITE_DB = BACKEND_DIR / "foodbridge.db"
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "FoodBridge"
-    VERSION: str = "2.0.0"
+    VERSION: str = "2.0.1"
     ENVIRONMENT: str = "development"
     API_V1_STR: str = "/api/v1"
     DEFAULT_CITY: str = "Thiruvananthapuram"
@@ -49,8 +49,8 @@ class Settings(BaseSettings):
     SEED_DEMO_ON_START: bool = False
     SIMULATED_DATA_BANNER: str = "SAMPLE / SIMULATED DATA"
     
-    # CORS
-    BACKEND_CORS_ORIGINS: List[str] = ["*"]
+    # CORS: keep empty for the native Android client. Set explicit web origins only when needed.
+    BACKEND_CORS_ORIGINS: List[str] = []
     
     # Listing Draft Helper (optional external vision model; human verification mandatory)
     GEMINI_API_KEY: str = ""

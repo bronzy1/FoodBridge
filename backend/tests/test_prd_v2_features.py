@@ -4,12 +4,18 @@ import tempfile
 from pathlib import Path
 import pytest
 from httpx import AsyncClient, ASGITransport
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
 from backend.app.main import app
 from backend.app.core.database import Base, engine, AsyncSessionLocal
 from backend.app.models.entities import Donation, Organization, RecipientProfile, IndividualRecipientProfile, User
+
+
+async def _promote_to_admin(user_id: str) -> None:
+    async with AsyncSessionLocal() as session:
+        await session.execute(update(User).where(User.id == user_id).values(role="ADMIN"))
+        await session.commit()
 from backend.app.services.rescue_engine import RescuePriorityEngine
 
 
@@ -167,13 +173,14 @@ async def test_dual_pathways_privacy_escalation_trusted_verifier_and_honest_impa
         r = (await client.get("/")).json()
         assert "not AI" in r["matching_method"]
 
-        # Register Admin (Nithya Rajendran)
+        # Register user, then promote in the database (public ADMIN registration is blocked).
         admin = await client.post("/api/v1/auth/register", json={
             "phone_number": "+919847900000",
             "password": "password123",
             "full_name": "Nithya Rajendran",
-            "role": "ADMIN",
+            "role": "DONOR",
         })
+        await _promote_to_admin(admin.json()["user_id"])
         admin_h = {"Authorization": f"Bearer {admin.json()['access_token']}"}
 
         # Register Donor (Anjali Menon — Azad Hotel & Bakery, Palayam)
@@ -475,8 +482,9 @@ async def test_donor_edit_confirm_claim_and_cancel_notifications():
             "phone_number": "+919847910002",
             "password": "password123",
             "full_name": "Admin Reviewer",
-            "role": "ADMIN",
+            "role": "DONOR",
         })
+        await _promote_to_admin(admin.json()["user_id"])
         admin_h = {"Authorization": f"Bearer {admin.json()['access_token']}"}
 
         ind = await client.post("/api/v1/auth/register", json={

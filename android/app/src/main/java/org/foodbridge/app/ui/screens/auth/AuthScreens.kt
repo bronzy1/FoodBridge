@@ -2260,8 +2260,7 @@ internal fun LoginScreenContent(
                                     listOf(
                                         Triple("Household", "+919847066666", "home123"),
                                         Triple("Business", "+919847011111", "donor123"),
-                                        Triple("Shelter", "+919847022222", "shelter123"),
-                                        Triple("Admin", "+919847000000", "admin123")
+                                        Triple("Shelter", "+919847022222", "shelter123")
                                     ).forEach { (label, phone, pwd) ->
                                         Box(
                                             modifier = Modifier

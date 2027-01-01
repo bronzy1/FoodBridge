@@ -7,17 +7,17 @@ from pydantic import BaseModel, EmailStr, Field
 # AUTH SCHEMAS
 # ==========================================
 class UserRegisterRequest(BaseModel):
-    phone_number: str = Field(..., json_schema_extra={"example": "+919847012345"})
+    phone_number: str = Field(..., min_length=5, max_length=32, json_schema_extra={"example": "+919847012345"})
     email: Optional[EmailStr] = Field(None, json_schema_extra={"example": "user@foodbridge.in"})
-    password: str = Field(..., min_length=6)
-    full_name: str = Field(..., json_schema_extra={"example": "Arun Kumar"})
-    role: str = Field("DONOR", json_schema_extra={"example": "DONOR"})  # DONOR, INDIVIDUAL, INDIVIDUAL_RECIPIENT, BUSINESS, ORGANIZATION, RECIPIENT, VOLUNTEER, ADMIN
+    password: str = Field(..., min_length=6, max_length=72)
+    full_name: str = Field(..., min_length=2, max_length=120, json_schema_extra={"example": "Arun Kumar"})
+    role: str = Field("DONOR", json_schema_extra={"example": "DONOR"})  # DONOR, INDIVIDUAL, INDIVIDUAL_RECIPIENT, BUSINESS, ORGANIZATION, RECIPIENT, VOLUNTEER
     donor_category: Optional[str] = Field(None, json_schema_extra={"example": "BUSINESS"})  # INDIVIDUAL, BUSINESS, ORGANIZATION
 
 
 class UserLoginRequest(BaseModel):
-    phone_or_email: str = Field(..., json_schema_extra={"example": "+919847012345"})
-    password: str = Field(..., min_length=6)
+    phone_or_email: str = Field(..., min_length=3, max_length=254, json_schema_extra={"example": "+919847012345"})
+    password: str = Field(..., min_length=6, max_length=72)
 
 
 class TokenResponse(BaseModel):

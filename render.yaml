@@ -13,5 +13,7 @@ services:
         value: production
       - key: JWT_SECRET
         generateValue: true
+      - key: DEMO_ADMIN_PASSWORD
+        generateValue: true
       - key: SEED_DEMO_ON_START
         value: "1"

@@ -191,10 +191,21 @@ async def submit_verification_document(
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found.")
 
+    document_url = req.document_url.strip()
+    if len(document_url) > 1000 or not (
+        document_url.startswith("/uploads/")
+        or document_url.startswith("https://")
+        or document_url.startswith("http://")
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Verification document URL must be an /uploads/ path or an http(s) URL.",
+        )
+
     verif = OrganizationVerification(
         organization_id=org.id,
         document_type=req.document_type,
-        document_url=req.document_url,
+        document_url=document_url,
         status="SUBMITTED",
     )
     db.add(verif)

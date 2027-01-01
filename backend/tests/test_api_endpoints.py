@@ -1,8 +1,16 @@
 from datetime import datetime, timedelta, timezone
 import pytest
 from httpx import AsyncClient, ASGITransport
+from sqlalchemy import update
 from backend.app.main import app
-from backend.app.core.database import engine, Base
+from backend.app.core.database import engine, Base, AsyncSessionLocal
+from backend.app.models.entities import User
+
+
+async def _promote_to_admin(user_id: str) -> None:
+    async with AsyncSessionLocal() as session:
+        await session.execute(update(User).where(User.id == user_id).values(role="ADMIN"))
+        await session.commit()
 
 
 @pytest.mark.asyncio
@@ -86,14 +94,15 @@ async def test_full_api_lifecycle():
         })
         assert res.status_code == 201
 
-        # Register Admin
+        # Register user, then promote in the database (public ADMIN registration is blocked).
         res = await client.post("/api/v1/auth/register", json={
             "phone_number": "+919847000999",
             "password": "password123",
             "full_name": "Admin Officer",
-            "role": "ADMIN",
+            "role": "DONOR",
         })
         assert res.status_code == 201
+        await _promote_to_admin(res.json()["user_id"])
         admin_token = res.json()["access_token"]
         admin_headers = {"Authorization": f"Bearer {admin_token}"}
 
@@ -280,9 +289,10 @@ async def test_individual_donor_lifecycle_safety_privacy_and_reporting():
             "phone_number": "+919847188888",
             "password": "password123",
             "full_name": "Admin Officer",
-            "role": "ADMIN",
+            "role": "DONOR",
         })
         assert res.status_code == 201
+        await _promote_to_admin(res.json()["user_id"])
         admin_headers = {"Authorization": f"Bearer {res.json()['access_token']}"}
 
         res = await client.post("/api/v1/organizations/", headers=rec_headers, json={
@@ -657,13 +667,14 @@ async def test_dual_channel_volunteer_verification_tasks_and_distribution_batche
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         now = datetime.now(timezone.utc)
 
-        # Admin
+        # Admin user promoted directly in the database
         a_res = await client.post("/api/v1/auth/register", json={
             "phone_number": "+919847300000",
             "password": "password123",
             "full_name": "Admin Dual",
-            "role": "ADMIN",
+            "role": "DONOR",
         })
+        await _promote_to_admin(a_res.json()["user_id"])
         admin_headers = {"Authorization": f"Bearer {a_res.json()['access_token']}"}
 
         # Individual Donor creates a 20-portion home meal
@@ -897,8 +908,9 @@ async def test_confirmed_only_impact_and_db_notifications():
             "phone_number": "+919847500000",
             "password": "password123",
             "full_name": "Admin Impact",
-            "role": "ADMIN",
+            "role": "DONOR",
         })
+        await _promote_to_admin(a_res.json()["user_id"])
         admin_headers = {"Authorization": f"Bearer {a_res.json()['access_token']}"}
         v_res = await client.post("/api/v1/auth/register", json={
             "phone_number": "+919847500002",

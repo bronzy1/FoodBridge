@@ -381,6 +381,31 @@ async def verify_claim_handover(
     if not claim:
         raise HTTPException(status_code=404, detail="Claim not found.")
 
+    donation_res = await db.execute(select(Donation).where(Donation.id == claim.donation_id))
+    donation = donation_res.scalar_one_or_none()
+    if not donation:
+        raise HTTPException(status_code=404, detail="Parent donation not found.")
+
+    org_res = await db.execute(select(Organization).where(Organization.owner_user_id == current_user.id))
+    caller_org = org_res.scalar_one_or_none()
+    is_authorized = (
+        current_user.role == "ADMIN"
+        or donation.created_by_user_id == current_user.id
+        or (caller_org is not None and donation.donor_org_id == caller_org.id)
+        or (caller_org is not None and claim.recipient_org_id == caller_org.id)
+        or claim.individual_recipient_user_id == current_user.id
+        or claim.claimed_by_user_id == current_user.id
+        or claim.volunteer_user_id == current_user.id
+    )
+    if not is_authorized:
+        raise HTTPException(status_code=403, detail="Not authorized to verify handover for this claim.")
+
+    if claim.claim_status in {"CANCELLED", "REJECTED", "DELIVERED", "DISTRIBUTED"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Claim in status '{claim.claim_status}' cannot be verified again.",
+        )
+
     if not req.accepted and not req.rejection_reason:
         raise HTTPException(status_code=400, detail="A detailed reason is mandatory when rejecting food at handover.")
 

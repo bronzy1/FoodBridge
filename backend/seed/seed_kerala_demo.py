@@ -1,11 +1,13 @@
 import asyncio
 import os
+import secrets
 import sys
 from datetime import datetime, timedelta, timezone
 
 # Ensure backend package is in python path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
+from backend.app.core.config import settings
 from backend.app.core.database import engine, Base, AsyncSessionLocal, migrate_schema_if_needed
 from backend.app.core.security import hash_password
 from backend.app.models.entities import (
@@ -42,10 +44,26 @@ async def reset_database():
     print("✅ Database reset complete.")
 
 
+def _resolve_demo_admin_password() -> str:
+    """Use the operator-provided password, or generate a private one in production."""
+    configured = (os.getenv("DEMO_ADMIN_PASSWORD") or "").strip()
+    if configured:
+        return configured
+    if settings.ENVIRONMENT.lower() in {"production", "prod"}:
+        generated = secrets.token_urlsafe(12)
+        print(
+            "[SAMPLE / SIMULATED DATA] Generated production demo admin password for "
+            f"+919847000000: {generated} (set DEMO_ADMIN_PASSWORD to choose your own)."
+        )
+        return generated
+    return "admin123"
+
+
 async def run_kerala_demo():
     await reset_database()
 
     print("\n🌱 [SAMPLE / SIMULATED DATA] Seeding Thiruvananthapuram, Kerala demo records...")
+    admin_password = _resolve_demo_admin_password()
     async with AsyncSessionLocal() as db:
         now = datetime.now(timezone.utc)
 
@@ -53,7 +71,7 @@ async def run_kerala_demo():
         admin_user = User(
             phone_number="+919847000000",
             email="nithya.rajendran@foodbridge-demo.in",
-            password_hash=hash_password("admin123"),
+            password_hash=hash_password(admin_password),
             full_name="Nithya Rajendran",
             role="ADMIN",
         )
