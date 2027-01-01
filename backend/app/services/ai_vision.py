@@ -11,24 +11,16 @@ from urllib.parse import urlparse
 import httpx
 
 from backend.app.core.config import settings
-
-logger = logging.getLogger(__name__)
-
-ADVISORY_DISCLAIMER = (
-    "LISTING DRAFT HELPER — ADVISORY DRAFT ONLY: Automated extraction assists form entry only "
-    "and does NOT certify food safety, compliance, or edibility. "
-    "Human donor review and verification of all values is strictly mandatory before publishing."
+from backend.app.services.food_catalog import (
+    ADVISORY_DISCLAIMER,
+    ALLOWED_FOOD_CATEGORIES,
+    ALLOWED_UNITS,
+    ALLOWED_VEG_NON_VEG,
+    FOOD101_CATALOG,
+    parse_quantity_from_notes,
 )
 
-ALLOWED_FOOD_CATEGORIES = {
-    "COOKED_MEALS",
-    "BAKERY_AND_BREAD",
-    "RAW_INGREDIENTS",
-    "PACKAGED_FOOD",
-    "DAIRY_AND_PRODUCE",
-}
-ALLOWED_VEG_NON_VEG = {"VEG", "NON_VEG"}
-ALLOWED_UNITS = {"PORTIONS", "KG"}
+logger = logging.getLogger(__name__)
 
 HF_FOOD101_BASE_URL = "https://huggingface.co/onnx-community/swin-finetuned-food101-ONNX/resolve/main"
 ONNX_MODEL_FILENAME = "model_int8.onnx"
@@ -51,66 +43,6 @@ Return ONLY a valid JSON object with these exact keys:
 - "suggested_portions": positive integer estimating total meal portions (int)
 - "advisory_notes": concise holding/handling suggestion for the donor to verify (string)
 """
-
-# Food-101 class classification metadata (veg/non-veg, FoodBridge category, handling guidance)
-_NON_VEG_LABELS = {
-    "baby_back_ribs", "beef_carpaccio", "beef_tartare", "breakfast_burrito",
-    "caesar_salad", "ceviche", "chicken_curry", "chicken_quesadilla",
-    "chicken_wings", "clam_chowder", "club_sandwich", "crab_cakes",
-    "croque_madame", "deviled_eggs", "dumplings", "eggs_benedict",
-    "escargots", "filet_mignon", "fish_and_chips", "foie_gras",
-    "fried_calamari", "grilled_salmon", "gyoza", "hamburger",
-    "hot_and_sour_soup", "hot_dog", "huevos_rancheros", "lasagna",
-    "lobster_bisque", "lobster_roll_sandwich", "mussels", "omelette",
-    "oysters", "pad_thai", "paella", "peking_duck", "pho", "pork_chop",
-    "prime_rib", "pulled_pork_sandwich", "ramen", "ravioli", "sashimi",
-    "scallops", "shrimp_and_grits", "spaghetti_bolognese",
-    "spaghetti_carbonara", "steak", "sushi", "tacos", "takoyaki",
-    "tuna_tartare",
-}
-
-_BAKERY_LABELS = {
-    "apple_pie", "baklava", "beignets", "bread_pudding", "bruschetta",
-    "cannoli", "carrot_cake", "cheesecake", "chocolate_cake", "churros",
-    "cup_cakes", "donuts", "french_toast", "garlic_bread", "macarons",
-    "pancakes", "red_velvet_cake", "strawberry_shortcake", "tiramisu",
-    "waffles",
-}
-
-_DAIRY_PRODUCE_LABELS = {
-    "beet_salad", "caprese_salad", "cheese_plate", "chocolate_mousse",
-    "creme_brulee", "edamame", "frozen_yogurt", "greek_salad",
-    "guacamole", "ice_cream", "panna_cotta", "seaweed_salad",
-}
-
-_COLD_STORAGE_LABELS = {
-    "beef_carpaccio", "beef_tartare", "ceviche", "cheesecake",
-    "chocolate_mousse", "creme_brulee", "deviled_eggs", "frozen_yogurt",
-    "ice_cream", "oysters", "panna_cotta", "sashimi", "strawberry_shortcake",
-    "sushi", "tiramisu", "tuna_tartare", "cheese_plate", "greek_salad",
-    "caesar_salad", "caprese_salad",
-}
-
-_DISPLAY_OVERRIDES = {
-    "samosa": "Samosa (Savory Pastry)",
-    "chicken_curry": "Chicken Curry",
-    "fried_rice": "Fried Rice / Pulao",
-    "paella": "Spiced Rice / Biryani-Style Dish",
-    "risotto": "Seasoned Rice Dish",
-    "bibimbap": "Mixed Rice Bowl",
-    "garlic_bread": "Garlic Bread / Bakery Loaf",
-    "cup_cakes": "Cupcakes / Muffins",
-    "chocolate_cake": "Chocolate Cake",
-    "carrot_cake": "Carrot Cake",
-    "red_velvet_cake": "Red Velvet Cake",
-    "donuts": "Donuts / Sweet Pastries",
-    "spring_rolls": "Spring Rolls / Savory Rolls",
-    "french_fries": "Fried Potato Strips",
-    "club_sandwich": "Club Sandwich",
-    "grilled_cheese_sandwich": "Grilled Cheese Sandwich",
-    "cheese_plate": "Assorted Cheese Platter",
-    "hot_and_sour_soup": "Hot & Sour Soup",
-}
 
 _ONNX_LOCK = threading.Lock()
 _ONNX_SESSION: Any = None
@@ -265,49 +197,27 @@ def _normalize_vision_payload(
 
 def _food101_label_to_metadata(label: str) -> Dict[str, Any]:
     key = label.strip().lower()
-    display_name = _DISPLAY_OVERRIDES.get(key, key.replace("_", " ").title())
-    veg_non_veg = "NON_VEG" if key in _NON_VEG_LABELS else "VEG"
-
-    if key in _BAKERY_LABELS:
-        category = "BAKERY_AND_BREAD"
-        default_portions = 25
-        advisory = (
-            f"Visual match suggests baked item ({display_name}). "
-            "Check packaging seal, ambient storage, and allergen info (gluten/dairy/nuts)."
-        )
-    elif key in _DAIRY_PRODUCE_LABELS:
-        category = "DAIRY_AND_PRODUCE"
-        default_portions = 15
-        advisory = (
-            f"Visual match suggests chilled/fresh item ({display_name}). "
-            "Verify cooling temperature and preparation time before handoff."
-        )
+    entry = FOOD101_CATALOG.get(key)
+    if entry is not None:
+        display_name, category, veg_non_veg, default_portions, unit, advisory = entry
     else:
+        display_name = key.replace("_", " ").title()
         category = "COOKED_MEALS"
+        veg_non_veg = "VEG"
         default_portions = 20
-        if key in _COLD_STORAGE_LABELS:
-            advisory = (
-                f"Visual match suggests perishable chilled dish ({display_name}). "
-                "Keep refrigerated until pickup and verify consume-by window."
-            )
-        elif veg_non_veg == "NON_VEG":
-            advisory = (
-                f"Visual match suggests non-vegetarian dish ({display_name}). "
-                "Highly perishable; verify hot/cold holding temperature before publishing."
-            )
-        else:
-            advisory = (
-                f"Visual match suggests cooked meal ({display_name}). "
-                "Confirm exact dish name, portion count, and storage temperature."
-            )
+        unit = "PORTIONS"
+        advisory = (
+            f"Visual match suggests '{display_name}'. "
+            "Confirm exact dish name, portion count, allergens, and storage temperature."
+        )
 
     return {
         "food_name": display_name,
         "suggested_category": category,
         "suggested_veg_non_veg": veg_non_veg,
         "suggested_quantity": float(default_portions),
-        "suggested_unit": "PORTIONS",
-        "suggested_portions": default_portions,
+        "suggested_unit": unit,
+        "suggested_portions": int(default_portions),
         "advisory_notes": advisory,
     }
 
@@ -607,8 +517,19 @@ class AIVisionService:
         hint_lower = (notes_hint or "").lower().strip()
         if not hint_lower:
             return None
-        # Check specific dishes before the generic biryani/rice/curry entry
-        for item in cls.MOCK_KERALA_FOOD_DATABASE[1:] + [cls.MOCK_KERALA_FOOD_DATABASE[0]]:
+        # Check specific prepared dishes before generic produce/dairy/packaged buckets
+        # (so e.g. "vegetable biryani" or "vegetable stew" matches the dish, not raw produce).
+        specific_dishes = [
+            item for item in cls.MOCK_KERALA_FOOD_DATABASE
+            if item["category"] not in ("DAIRY_AND_PRODUCE", "PACKAGED_FOOD")
+        ]
+        generic_buckets = [
+            item for item in cls.MOCK_KERALA_FOOD_DATABASE
+            if item["category"] in ("DAIRY_AND_PRODUCE", "PACKAGED_FOOD")
+        ]
+        # Prefer non-biryani specific dishes first, then biryani/rice/curry, then generic buckets
+        ordered = specific_dishes[1:] + specific_dishes[:1] + generic_buckets
+        for item in ordered:
             if any(k in hint_lower for k in item["match_keywords"]):
                 return item
         return None
@@ -616,13 +537,20 @@ class AIVisionService:
     @classmethod
     def _local_fallback(cls, notes_hint: Optional[str] = None) -> Dict[str, Any]:
         matched_item = cls._match_kerala_hint(notes_hint) or cls.MOCK_KERALA_FOOD_DATABASE[0]
+        qty_override = parse_quantity_from_notes(notes_hint)
+        if qty_override is not None:
+            quantity, unit, portions = qty_override
+        else:
+            quantity = matched_item["suggested_quantity"]
+            unit = matched_item["suggested_unit"]
+            portions = matched_item["suggested_portions"]
         return {
             "food_name": matched_item["food_name"],
             "suggested_category": matched_item["category"],
             "suggested_veg_non_veg": matched_item["veg_non_veg"],
-            "suggested_quantity": matched_item["suggested_quantity"],
-            "suggested_unit": matched_item["suggested_unit"],
-            "suggested_portions": matched_item["suggested_portions"],
+            "suggested_quantity": quantity,
+            "suggested_unit": unit,
+            "suggested_portions": portions,
             "advisory_notes": matched_item["advisory_notes"],
             "disclaimer": ADVISORY_DISCLAIMER,
             "extraction_source": "LOCAL_FOOD_DETECTOR",
@@ -788,18 +716,25 @@ class AIVisionService:
         top = predictions[0]
         confidence = float(top["confidence"])
         hint_match = cls._match_kerala_hint(notes_hint)
+        qty_override = parse_quantity_from_notes(notes_hint)
 
         # If donor provided an explicit local Kerala dish name, preserve it while keeping
         # real visual predictions & confidence attached for transparency.
         if hint_match is not None:
+            if qty_override is not None:
+                quantity, unit, portions = qty_override
+            else:
+                quantity = hint_match["suggested_quantity"]
+                unit = hint_match["suggested_unit"]
+                portions = hint_match["suggested_portions"]
             return _normalize_vision_payload(
                 {
                     "food_name": hint_match["food_name"],
                     "suggested_category": hint_match["category"],
                     "suggested_veg_non_veg": hint_match["veg_non_veg"],
-                    "suggested_quantity": hint_match["suggested_quantity"],
-                    "suggested_unit": hint_match["suggested_unit"],
-                    "suggested_portions": hint_match["suggested_portions"],
+                    "suggested_quantity": quantity,
+                    "suggested_unit": unit,
+                    "suggested_portions": portions,
                     "advisory_notes": (
                         f"{hint_match['advisory_notes']} "
                         f"(Local photo check saw {top['display_name']} at {int(round(confidence * 100))}% confidence.)"
@@ -815,6 +750,8 @@ class AIVisionService:
             return None
 
         meta = _food101_label_to_metadata(top["label"])
+        if qty_override is not None:
+            meta["suggested_quantity"], meta["suggested_unit"], meta["suggested_portions"] = qty_override
         return _normalize_vision_payload(
             meta,
             extraction_source="LOCAL_ONNX_FOOD101",

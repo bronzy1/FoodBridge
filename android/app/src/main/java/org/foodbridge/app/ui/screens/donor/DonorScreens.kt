@@ -1065,8 +1065,15 @@ fun AIDraftAnalysisScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                // Honest Draft Helper Advisory Banner (§20 — never claim predictive AI)
-                val sourceLabel = "Template Helper"
+                // Honest Draft Helper Advisory Banner (§20 — reflect actual detection source, never certify safety)
+                val sourceLabel = when (ext.extractionSource.uppercase()) {
+                    "GEMINI_VISION_ASSISTED" -> "Gemini Vision"
+                    "OPENROUTER_FREE_VISION" -> "Free Vision (OR)"
+                    "GROQ_FREE_VISION" -> "Free Vision (Groq)"
+                    "LOCAL_ONNX_FOOD101" -> "Local Vision (ONNX)"
+                    "RULES_DRAFT_HELPER" -> "Offline Helper"
+                    else -> "Template Helper"
+                }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -1105,7 +1112,7 @@ fun AIDraftAnalysisScreen(
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "This helper only suggests editable form values from your notes. It does not predict food safety, freshness, or shelf life. You must verify every field and complete the safety checklist before publishing.",
+                            text = "Automated detection only suggests editable form values. It does not predict food safety, freshness, or shelf life. You must verify every field and complete the safety checklist before publishing.",
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 16.sp
@@ -1115,10 +1122,19 @@ fun AIDraftAnalysisScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
                 DetailRow("Detected Food", ext.foodName)
+                ext.confidence?.let { conf ->
+                    DetailRow("Model Confidence", "${(conf * 100).toInt()}% (advisory)")
+                }
                 DetailRow("Suggested Category", ext.suggestedCategory.replace("_", " "))
                 DetailRow("Dietary Classification", ext.suggestedVegNonVeg)
                 DetailRow("Estimated Volume", "${ext.suggestedQuantity.toInt()} ${ext.suggestedUnit}")
                 DetailRow("Holding Advice", ext.advisoryNotes)
+                if (ext.topPredictions.isNotEmpty()) {
+                    val altText = ext.topPredictions.joinToString(" • ") { pred ->
+                        "${pred.displayName.ifBlank { pred.label }} (${(pred.confidence * 100).toInt()}%)"
+                    }
+                    DetailRow("Top Visual Matches", altText)
+                }
 
                 Spacer(modifier = Modifier.height(28.dp))
                 Button(

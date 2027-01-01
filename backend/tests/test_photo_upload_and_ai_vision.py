@@ -459,6 +459,27 @@ async def test_free_multi_provider_cascade_and_local_onnx(isolated_uploads_dir, 
             assert body["suggested_category"] == expected_cat
             assert body["suggested_veg_non_veg"] == expected_veg
 
+        # 3b. Quantity parsing from donor notes (portions and kg)
+        qty_portions = await client.post(
+            "/api/v1/donations/ai-draft",
+            headers=donor_headers,
+            json={"photo_url": "", "notes_hint": "25 portions of hot appam and stew"},
+        )
+        assert qty_portions.status_code == 200
+        assert qty_portions.json()["suggested_quantity"] == 25.0
+        assert qty_portions.json()["suggested_unit"] == "PORTIONS"
+        assert qty_portions.json()["suggested_portions"] == 25
+
+        qty_kg = await client.post(
+            "/api/v1/donations/ai-draft",
+            headers=donor_headers,
+            json={"photo_url": "", "notes_hint": "8 kg fresh bananas"},
+        )
+        assert qty_kg.status_code == 200
+        assert qty_kg.json()["suggested_quantity"] == 8.0
+        assert qty_kg.json()["suggested_unit"] == "KG"
+        assert qty_kg.json()["suggested_portions"] == 20
+
         # 4. Zero-key local ONNX model path with a real 224x224 JPEG (mocked inference for speed/determinism)
         import io
         from PIL import Image
@@ -489,7 +510,7 @@ async def test_free_multi_provider_cascade_and_local_onnx(isolated_uploads_dir, 
         assert onnx_res.status_code == 200
         onnx_data = onnx_res.json()
         assert onnx_data["extraction_source"] == "LOCAL_ONNX_FOOD101"
-        assert onnx_data["food_name"] == "Samosa (Savory Pastry)"
+        assert onnx_data["food_name"] == "Samosa / Savory Pastries"
         assert onnx_data["confidence"] == 0.94
         assert len(onnx_data["top_predictions"]) == 3
         assert onnx_data["model_name"] == "swin-finetuned-food101-ONNX (int8)"

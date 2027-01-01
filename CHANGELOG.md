@@ -2,6 +2,15 @@
 
 All notable changes to **FoodBridge** are documented in this file.
 
+## [2.0.3] - 2027-01-01
+
+### Free Multi-Tier Auto Food Detection
+- **100% Free Vision Cascade**: Consolidated [ai_vision.py](backend/app/services/ai_vision.py) onto [food_catalog.py](backend/app/services/food_catalog.py) (removed unused duplicate `food_onnx.py`). Supports Google Gemini Vision (free tier) → OpenRouter (`openrouter/free`) → Groq free vision → Zero-key local quantized Swin Food-101 ONNX (`model_int8.onnx`, offline CPU) → expanded Kerala dish fallback.
+- **Quantity & Dish Parsing**: Automatically parses donor quantities/units from notes (e.g., `"25 portions"`, `"8 kg"`) and prioritizes specific prepared dishes over generic produce/dairy/packaged buckets (fixing `"vegetable biryani"` misclassification).
+- **Android UI Updates**: Updated `AIDraftExtractionDto` and `AIDraftAnalysisScreen` to display the real detection source badge, advisory confidence percentage, and top visual matches.
+- **Tests**: Backend suite: **38/38** passing; Android unit tests: **66/66** passing.
+- **Release Build**: Android version `2.0.3` (`versionCode = 9`), signed APK at `ALL APKs/FoodBridge-v2.0.3.apk` and `FoodBridge.apk`.
+
 ## [2.0.2] - 2027-01-01
 
 ### Penetration Test Fixes

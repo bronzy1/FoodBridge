@@ -356,6 +356,12 @@ data class PhotoUploadResponseDto(
     @SerializedName("file_size_bytes") val fileSizeBytes: Long
 )
 
+data class FoodPredictionCandidateDto(
+    @SerializedName("label") val label: String = "",
+    @SerializedName("display_name") val displayName: String = "",
+    @SerializedName("confidence") val confidence: Double = 0.0
+)
+
 data class AIDraftExtractionDto(
     @SerializedName("food_name") val foodName: String,
     @SerializedName("suggested_category") val suggestedCategory: String,
@@ -366,7 +372,10 @@ data class AIDraftExtractionDto(
     @SerializedName("advisory_notes") val advisoryNotes: String,
     @SerializedName("disclaimer") val disclaimer: String,
     @SerializedName("extraction_source") val extractionSource: String = "LOCAL_FOOD_DETECTOR",
-    @SerializedName("is_human_verified_required") val isHumanVerifiedRequired: Boolean = true
+    @SerializedName("is_human_verified_required") val isHumanVerifiedRequired: Boolean = true,
+    @SerializedName("confidence") val confidence: Double? = null,
+    @SerializedName("top_predictions") val topPredictions: List<FoodPredictionCandidateDto> = emptyList(),
+    @SerializedName("model_name") val modelName: String? = null
 )
 
 data class ImpactMetricsDto(

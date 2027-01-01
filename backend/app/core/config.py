@@ -8,7 +8,7 @@ DEFAULT_SQLITE_DB = BACKEND_DIR / "foodbridge.db"
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "FoodBridge"
-    VERSION: str = "2.0.2"
+    VERSION: str = "2.0.3"
     ENVIRONMENT: str = "development"
     API_V1_STR: str = "/api/v1"
     DEFAULT_CITY: str = "Thiruvananthapuram"
