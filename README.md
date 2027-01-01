@@ -1,4 +1,4 @@
-# FoodBridge — Surplus Food Rescue Coordination (PRD v2.0)
+# FoodBridge — Surplus Food Rescue Coordination
 
 > [!IMPORTANT]
 > **Honesty, Safety & Data Mandates (PRD v2.0 §14, §20):**
