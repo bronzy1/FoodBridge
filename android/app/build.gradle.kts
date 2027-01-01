@@ -14,7 +14,7 @@ if (keystorePropertiesFile.exists()) {
 
 // Hosted backend URL baked into the app. Override with -PFOODBRIDGE_API_BASE_URL=... for local builds.
 val apiBaseUrl = (project.findProperty("FOODBRIDGE_API_BASE_URL") as String?)
-    ?: "https://foodbridge-backend.onrender.com/"
+    ?: "https://foodbridge-backend-l9rz.onrender.com/"
 
 android {
     namespace = "org.foodbridge.app"
