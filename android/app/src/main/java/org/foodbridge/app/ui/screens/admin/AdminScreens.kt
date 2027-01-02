@@ -84,34 +84,6 @@ fun AdminDashboardScreen(
                     }
                 }
 
-                item {
-                    val isDemo = RetrofitClient.sessionManager.currentSession?.isDemoOffline == true
-                    if (isDemo) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.tertiaryContainer,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Science,
-                                    contentDescription = "Sample data",
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "Sample / Simulated Data — manual review queue demo only; no live background checks or statutory certification.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                            }
-                        }
-                    }
-                }
 
                 item {
                     val pendingVerifyCount = uiState.orgQueue.size + uiState.volunteerQueue.size
@@ -303,7 +275,7 @@ fun OrgVerificationQueueScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Every approve or reject decision requires a logged reason (FR-24). Verification reflects manual document review only — not automated background screening.",
+                        text = "Every approve or reject decision requires a logged reason. Verification reflects manual document review only — not automated background screening.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(12.dp)
@@ -551,7 +523,7 @@ fun SafetyFlagReviewScreen(
         topBar = {
             FoodBridgeTopBar(
                 title = "Safety & Moderation",
-                subtitle = "Logged reason required (FR-24)",
+                subtitle = "Logged reason required",
                 canNavigateBack = true,
                 onNavigateBack = onNavigateBack,
                 showRoleSwitcher = false
@@ -673,7 +645,7 @@ fun SafetyFlagReviewScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Select moderation action and record a mandatory audit reason (FR-24).",
+                        text = "Select moderation action and record a mandatory audit reason.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

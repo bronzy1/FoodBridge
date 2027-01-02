@@ -147,34 +147,6 @@ fun RecipientHomeScreen(
                         }
                     }
 
-                    item {
-                        val isDemo = RetrofitClient.sessionManager.currentSession?.isDemoOffline == true
-                        if (isDemo) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Science,
-                                        contentDescription = "Sample data",
-                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = "Sample / Simulated Data — demo offers only.",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                                    )
-                                }
-                            }
-                        }
-                    }
 
                     uiState.claimsError?.let { err ->
                         item {
@@ -739,7 +711,7 @@ fun RecipientPrivacyNoticeBanner(
                 text = if (compact) {
                     "Exact addresses & contacts stay hidden until claim confirmation. No public individual directory."
                 } else {
-                    "Privacy & consent (FR-13): exact donor and individual recipient addresses/contacts remain masked until an authorized claim or task is confirmed. FoodBridge has no public directory of individuals."
+                    "Privacy & consent: exact donor and individual recipient addresses/contacts remain masked until an authorized claim or task is confirmed. FoodBridge has no public directory of individuals."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -1310,7 +1282,7 @@ fun RankedOfferExplanationScreen(
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "PRD v2.0 Deterministic Weights",
+                            text = "How matching is scored",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )

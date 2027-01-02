@@ -16,4 +16,4 @@ services:
       - key: DEMO_ADMIN_PASSWORD
         generateValue: true
       - key: SEED_DEMO_ON_START
-        value: "1"
+        value: "0"

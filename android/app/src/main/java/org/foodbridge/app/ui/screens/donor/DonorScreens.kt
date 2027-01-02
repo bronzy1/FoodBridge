@@ -151,34 +151,6 @@ fun DonorHomeScreen(
                         }
                     }
 
-                    item {
-                        val isDemo = RetrofitClient.sessionManager.currentSession?.isDemoOffline == true
-                        if (isDemo) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Science,
-                                        contentDescription = "Sample data",
-                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = "Sample / Simulated Data — demo listings only.",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                                    )
-                                }
-                            }
-                        }
-                    }
 
                     uiState.errorMessage?.let { err ->
                         item {
@@ -1383,7 +1355,7 @@ fun ConfirmDraftScreen(
 
             // FR-10 Recipient Pathway Selector (Organization / Individual / Both)
             Text(
-                text = "Recipient Pathway (FR-10)",
+                text = "Recipient Pathway",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { heading() }
@@ -1629,7 +1601,7 @@ fun ConfirmDraftScreen(
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
-                        text = "Mandatory Pre-Publish Safety Checklist (FR-21)",
+                        text = "Pre-Publish Safety Checklist",
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )

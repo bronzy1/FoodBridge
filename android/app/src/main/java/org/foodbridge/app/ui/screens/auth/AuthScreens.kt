@@ -254,10 +254,10 @@ fun SplashScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "THIRUVANANTHAPURAM · SURPLUS COORDINATION",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "Surplus food coordination",
+                    style = MaterialTheme.typography.bodySmall,
                     color = AuthPalette.SageMist,
-                    letterSpacing = 1.6.sp,
+                    letterSpacing = 0.6.sp,
                     textAlign = TextAlign.Center
                 )
 
@@ -284,297 +284,153 @@ fun SplashScreen(
 }
 
 // ==========================================
-// 2. ONBOARDING HERO SCREEN — Warm Ivory Editorial Choreography
+// 2. ONBOARDING HERO SCREEN — Calm Editorial Hero
 // ==========================================
-private data class DispatchSimulationFrame(
-    val route: String,
-    val meta: String,
-    val coordinates: String
-)
-
-private val simulatedDispatches = listOf(
-    DispatchSimulationFrame(
-        route = "Kowdiar  →  Karunalayam, Pattom",
-        meta = "Simulated · 18 portions · Thermal pack",
-        coordinates = "8.5241° N  76.9602° E"
-    ),
-    DispatchSimulationFrame(
-        route = "Palayam Kitchen  →  East Fort Aid",
-        meta = "Simulated · 42 portions · Volunteer pickup",
-        coordinates = "8.5022° N  76.9522° E"
-    ),
-    DispatchSimulationFrame(
-        route = "Kazhakkoottam  →  Individual Area (private)",
-        meta = "Simulated · 6 portions · Exact address masked",
-        coordinates = "8.5686° N  76.8731° E"
-    )
-)
 
 /**
- * Full-bleed warm editorial dispatch choreography stage using pre-allocated Paths and PathMeasures
- * so 120Hz frame updates stay allocation-free.
+ * Calm, architectural vector illustration for the FoodBridge hero banner.
+ * Uses only flat PRD v2.0 tokens — no pulsing dots, no fake telemetry, no gradients.
  */
 @Composable
-private fun DispatchStageCanvas(
-    introDraw: Float,
-    cycleFraction: Float,
-    reducedMotion: Boolean,
+private fun FoodBridgeHeroIllustration(
+    progress: Float,
     modifier: Modifier = Modifier
 ) {
-    val infinite = rememberInfiniteTransition(label = "dispatchStage")
-    val ringRotation by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(42000, easing = LinearEasing), RepeatMode.Restart),
-        label = "ringRot"
-    )
-    val packetClock by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(4800, easing = LinearEasing), RepeatMode.Restart),
-        label = "packetClock"
-    )
-    val subtleBreathe by infinite.animateFloat(
-        initialValue = 0.72f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = SmoothEaseInOut), RepeatMode.Reverse),
-        label = "nodeBreathe"
-    )
-
-    // Pre-allocate path instances once across recompositions for smooth frame pacing
-    val spanPaths = remember { List(3) { Path() } }
-    val trailPath = remember { Path() }
+    val outerArch = remember { Path() }
+    val innerArch = remember { Path() }
+    val roadPath = remember { Path() }
     val measure = remember { PathMeasure() }
-    val ringDash = remember { PathEffect.dashPathEffect(floatArrayOf(5f, 9f), 0f) }
-    val arcGuideDash = remember { PathEffect.dashPathEffect(floatArrayOf(3f, 7f), 0f) }
+    val drawn = remember { Path() }
 
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val minDim = min(w, h)
-        val focalCenter = Offset(w * 0.56f, h * 0.48f)
+        val t = progress.coerceIn(0f, 1f)
 
-        // Subtle architectural cartography frame lines
-        val colFractions = listOf(0.16f, 0.50f, 0.84f)
-        colFractions.forEach { fx ->
-            drawLine(
-                color = AuthPalette.Divider.copy(alpha = 0.85f),
-                start = Offset(w * fx, 0f),
-                end = Offset(w * fx, h),
-                strokeWidth = 1f
-            )
-        }
+        // Quiet sage horizon lines
         drawLine(
-            color = AuthPalette.Divider.copy(alpha = 0.9f),
-            start = Offset(0f, h * 0.52f),
-            end = Offset(w, h * 0.52f),
-            strokeWidth = 1f
+            color = AuthPalette.Sage.copy(alpha = 0.24f * t),
+            start = Offset(0f, h * 0.78f),
+            end = Offset(w, h * 0.78f),
+            strokeWidth = 1.dp.toPx()
+        )
+        drawLine(
+            color = AuthPalette.Sage.copy(alpha = 0.14f * t),
+            start = Offset(w * 0.08f, h * 0.89f),
+            end = Offset(w * 0.92f, h * 0.89f),
+            strokeWidth = 1.dp.toPx()
         )
 
-        // Viewfinder corner fiducial brackets in Sage
-        val pad = 16.dp.toPx()
-        val tick = 10.dp.toPx()
-        val fidColor = AuthPalette.Sage.copy(alpha = 0.9f * introDraw)
-        drawFiducialCorners(w, h, pad, tick, fidColor)
-
-        // Calm flat sage wash behind focal hub (no heavy gradients or glow)
+        // Warm Harvest sun disc
         drawCircle(
-            color = AuthPalette.SageSoft.copy(alpha = 0.85f * subtleBreathe),
-            radius = minDim * 0.42f,
-            center = focalCenter
+            color = AuthPalette.Harvest.copy(alpha = 0.92f * t),
+            radius = min(w, h) * 0.16f,
+            center = Offset(w * 0.76f, h * 0.28f)
         )
 
-        // Counter-rotating dashed meridian rings in Forest Green and Sage
-        val rot = if (reducedMotion) 18f else ringRotation
-        rotate(degrees = rot, pivot = focalCenter) {
-            drawCircle(
-                color = AuthPalette.ForestGreen.copy(alpha = 0.22f * introDraw),
-                radius = minDim * 0.44f,
-                center = focalCenter,
-                style = Stroke(width = 1.dp.toPx(), pathEffect = ringDash)
-            )
-            // Cardinal precision hairline ticks
-            for (angleIdx in 0 until 4) {
-                val rad = angleIdx * (PI / 2.0)
-                val innerR = minDim * 0.41f
-                val outerR = minDim * 0.47f
-                drawLine(
-                    color = AuthPalette.ForestGreen.copy(alpha = 0.35f * introDraw),
-                    start = Offset(
-                        focalCenter.x + (innerR * cos(rad)).toFloat(),
-                        focalCenter.y + (innerR * sin(rad)).toFloat()
-                    ),
-                    end = Offset(
-                        focalCenter.x + (outerR * cos(rad)).toFloat(),
-                        focalCenter.y + (outerR * sin(rad)).toFloat()
-                    ),
-                    strokeWidth = 1.2.dp.toPx()
-                )
+        // Flat sage hill silhouettes behind bridge
+        drawCircle(
+            color = AuthPalette.ForestDeep.copy(alpha = 0.65f * t),
+            radius = w * 0.36f,
+            center = Offset(w * 0.20f, h * 1.18f)
+        )
+        drawCircle(
+            color = AuthPalette.Sage.copy(alpha = 0.18f * t),
+            radius = w * 0.30f,
+            center = Offset(w * 0.82f, h * 1.14f)
+        )
+
+        // Main architectural bridge arches connecting donor -> volunteer -> recipient
+        outerArch.reset()
+        outerArch.moveTo(w * 0.10f, h * 0.78f)
+        outerArch.quadraticBezierTo(w * 0.50f, h * 0.08f, w * 0.90f, h * 0.78f)
+
+        innerArch.reset()
+        innerArch.moveTo(w * 0.24f, h * 0.78f)
+        innerArch.quadraticBezierTo(w * 0.50f, h * 0.34f, w * 0.76f, h * 0.78f)
+
+        roadPath.reset()
+        roadPath.moveTo(w * 0.06f, h * 0.78f)
+        roadPath.lineTo(w * 0.94f, h * 0.78f)
+
+        val strokeMain = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val strokeThin = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+        measure.setPath(outerArch, false)
+        drawn.reset()
+        measure.getSegment(0f, measure.length * t, drawn, true)
+        drawPath(drawn, color = AuthPalette.WarmIvory, style = strokeMain)
+
+        measure.setPath(innerArch, false)
+        drawn.reset()
+        measure.getSegment(0f, measure.length * t, drawn, true)
+        drawPath(drawn, color = AuthPalette.Sage.copy(alpha = 0.85f), style = strokeThin)
+
+        measure.setPath(roadPath, false)
+        drawn.reset()
+        measure.getSegment(0f, measure.length * t, drawn, true)
+        drawPath(drawn, color = AuthPalette.WarmIvory.copy(alpha = 0.72f), style = strokeThin)
+
+        // Three calm anchor points: donor, volunteer, recipient
+        if (t > 0.6f) {
+            val nodeAlpha = ((t - 0.6f) / 0.4f).coerceIn(0f, 1f)
+            listOf(
+                Offset(w * 0.14f, h * 0.78f) to AuthPalette.WarmIvory,
+                Offset(w * 0.50f, h * 0.43f) to AuthPalette.Harvest,
+                Offset(w * 0.86f, h * 0.78f) to AuthPalette.WarmIvory
+            ).forEach { (pt, color) ->
+                drawCircle(color = AuthPalette.ForestGreen, radius = 6.5.dp.toPx(), center = pt)
+                drawCircle(color = color.copy(alpha = nodeAlpha), radius = 4.2.dp.toPx(), center = pt)
             }
         }
-        rotate(degrees = -rot * 1.4f, pivot = focalCenter) {
-            val innerR = minDim * 0.30f
-            drawArc(
-                color = AuthPalette.Sage.copy(alpha = 0.8f * introDraw),
-                startAngle = 15f,
-                sweepAngle = 110f,
-                useCenter = false,
-                topLeft = Offset(focalCenter.x - innerR, focalCenter.y - innerR),
-                size = Size(innerR * 2f, innerR * 2f),
-                style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round)
-            )
-            drawArc(
-                color = AuthPalette.Sage.copy(alpha = 0.8f * introDraw),
-                startAngle = 195f,
-                sweepAngle = 110f,
-                useCenter = false,
-                topLeft = Offset(focalCenter.x - innerR, focalCenter.y - innerR),
-                size = Size(innerR * 2f, innerR * 2f),
-                style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun HeroValueRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    description: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(AuthPalette.SageSoft),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = AuthPalette.ForestGreen,
+                modifier = Modifier.size(18.dp)
             )
         }
-
-        // Dispatch hub nodes
-        val westNode = Offset(w * 0.13f, h * 0.62f)
-        val northNode = Offset(w * 0.42f, h * 0.24f)
-        val hubNode = focalCenter
-        val eastNode = Offset(w * 0.88f, h * 0.56f)
-        val southNode = Offset(w * 0.66f, h * 0.82f)
-
-        // Span 0: West donor -> Central relay hub
-        spanPaths[0].reset()
-        spanPaths[0].moveTo(westNode.x, westNode.y)
-        spanPaths[0].quadraticBezierTo(w * 0.25f, h * 0.20f, hubNode.x, hubNode.y)
-
-        // Span 1: North kitchen -> East shelter
-        spanPaths[1].reset()
-        spanPaths[1].moveTo(northNode.x, northNode.y)
-        spanPaths[1].quadraticBezierTo(w * 0.74f, h * 0.16f, eastNode.x, eastNode.y)
-
-        // Span 2: West -> South individual/community area
-        spanPaths[2].reset()
-        spanPaths[2].moveTo(westNode.x, westNode.y)
-        spanPaths[2].cubicTo(w * 0.36f, h * 0.86f, w * 0.54f, h * 0.78f, southNode.x, southNode.y)
-
-        val packetOffsets = listOf(0.0f, 0.34f, 0.68f)
-        val targets = listOf(hubNode, eastNode, southNode)
-
-        // Draw curved guide arches + sweeping tapered route packets
-        spanPaths.forEachIndexed { idx, srcPath ->
-            measure.setPath(srcPath, false)
-            val totalLen = measure.length
-            if (totalLen <= 0f) return@forEachIndexed
-
-            // Intro stroke draw
-            trailPath.reset()
-            measure.getSegment(0f, totalLen * introDraw.coerceIn(0f, 1f), trailPath, true)
-            drawPath(
-                path = trailPath,
-                color = AuthPalette.ForestGreen.copy(alpha = 0.28f),
-                style = Stroke(width = 1.1.dp.toPx(), pathEffect = arcGuideDash, cap = StrokeCap.Round)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = AuthPalette.Charcoal
             )
-
-            // Active travel packet along arc (Forest Green with restrained Harvest lead on arc 2)
-            val snapshotPhases = listOf(0.45f, 0.76f, 0.92f)
-            val rawPhase = if (reducedMotion) snapshotPhases[idx] else (packetClock + packetOffsets[idx]) % 1f
-            val travelT = SmoothEaseInOut.transform(rawPhase)
-            val headDist = totalLen * travelT
-            val trailLen = totalLen * 0.24f
-            val tailStart = max(0f, headDist - trailLen)
-            val packetColor = if (idx == 1) AuthPalette.Harvest else AuthPalette.ForestGreen
-
-            if (introDraw > 0.85f) {
-                trailPath.reset()
-                measure.getSegment(tailStart, headDist, trailPath, true)
-                drawPath(
-                    path = trailPath,
-                    color = packetColor.copy(alpha = 0.26f),
-                    style = Stroke(width = 3.8.dp.toPx(), cap = StrokeCap.Round)
-                )
-                trailPath.reset()
-                measure.getSegment(max(0f, headDist - trailLen * 0.55f), headDist, trailPath, true)
-                drawPath(
-                    path = trailPath,
-                    color = packetColor.copy(alpha = 0.95f),
-                    style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
-                )
-            }
-
-            // Arrival ripple when packet closes into endpoint
-            if (introDraw > 0.9f) {
-                val arrivalProgress = when {
-                    rawPhase > 0.84f -> (rawPhase - 0.84f) / 0.36f
-                    rawPhase < 0.20f -> (rawPhase + 0.16f) / 0.36f
-                    else -> -1f
-                }
-                if (arrivalProgress in 0f..1f) {
-                    val easeOut = 1f - (1f - arrivalProgress) * (1f - arrivalProgress)
-                    val rippleR = (5f + 22f * easeOut).dp.toPx()
-                    val rippleAlpha = (1f - easeOut) * 0.5f
-                    drawCircle(
-                        color = packetColor.copy(alpha = rippleAlpha),
-                        radius = rippleR,
-                        center = targets[idx],
-                        style = Stroke(width = 1.1.dp.toPx())
-                    )
-                }
-            }
-        }
-
-        // Precision waypoint nodes (Warm Ivory disc + Forest Green/Harvest ring)
-        val activeIdx = ((cycleFraction * 3f).toInt()) % targets.size
-        listOf(westNode, northNode, hubNode, eastNode, southNode).forEach { pt ->
-            val isHub = pt == hubNode
-            val isFocusedTarget = targets[activeIdx] == pt
-            val baseRadius = if (isHub) 4.4.dp.toPx() else 3.dp.toPx()
-            val ringRadius = if (isHub || isFocusedTarget) 10.dp.toPx() else 6.5.dp.toPx()
-            val accent = if (isFocusedTarget && !isHub) AuthPalette.Harvest else AuthPalette.ForestGreen
-
-            drawCircle(
-                color = AuthPalette.WarmIvory,
-                radius = ringRadius,
-                center = pt
-            )
-            drawCircle(
-                color = accent.copy(alpha = if (isFocusedTarget || isHub) 0.72f * subtleBreathe else 0.35f),
-                radius = ringRadius,
-                center = pt,
-                style = Stroke(width = if (isFocusedTarget) 1.4.dp.toPx() else 1.dp.toPx())
-            )
-            drawCircle(
-                color = if (isFocusedTarget || isHub) AuthPalette.ForestGreen else AuthPalette.Sage,
-                radius = baseRadius,
-                center = pt
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = AuthPalette.CharcoalMuted,
+                lineHeight = 18.sp
             )
         }
     }
 }
 
-private fun DrawScope.drawFiducialCorners(
-    w: Float,
-    h: Float,
-    pad: Float,
-    tick: Float,
-    color: Color
-) {
-    val strokeW = 1.dp.toPx()
-    // Top-left
-    drawLine(color, Offset(pad, pad), Offset(pad + tick, pad), strokeW)
-    drawLine(color, Offset(pad, pad), Offset(pad, pad + tick), strokeW)
-    // Top-right
-    drawLine(color, Offset(w - pad - tick, pad), Offset(w - pad, pad), strokeW)
-    drawLine(color, Offset(w - pad, pad), Offset(w - pad, pad + tick), strokeW)
-    // Bottom-left
-    drawLine(color, Offset(pad, h - pad), Offset(pad + tick, h - pad), strokeW)
-    drawLine(color, Offset(pad, h - pad - tick), Offset(pad, h - pad), strokeW)
-    // Bottom-right
-    drawLine(color, Offset(w - pad - tick, h - pad), Offset(w - pad, h - pad), strokeW)
-    drawLine(color, Offset(w - pad, h - pad - tick), Offset(w - pad, h - pad), strokeW)
-}
-
-/**
- * Masked baseline upward slide-reveal matching Swiss / Apple keynote headline choreography.
- */
 @Composable
 private fun MaskedBaselineReveal(
     visible: Boolean,
@@ -588,9 +444,9 @@ private fun MaskedBaselineReveal(
             enter = if (reducedMotion) {
                 fadeIn(snap())
             } else {
-                fadeIn(tween(380, delayMillis = delayMs, easing = ExpoOutEasing)) +
+                fadeIn(tween(360, delayMillis = delayMs, easing = ExpoOutEasing)) +
                     slideInVertically(
-                        animationSpec = tween(520, delayMillis = delayMs, easing = ExpoOutEasing),
+                        animationSpec = tween(480, delayMillis = delayMs, easing = ExpoOutEasing),
                         initialOffsetY = { it }
                     )
             },
@@ -612,75 +468,23 @@ fun OnboardingScreen(
     val staticSnapshot = reducedMotion || LocalInspectionMode.current
     AuthSystemBars(lightBars = true, restoreLightBars = restoreLightBars)
 
-    // Preserve compatibility if a legacy caller passes only onGetStarted
     val handleCreateAccount = onCreateAccount ?: onGetStarted
     val handleLogIn = onLogIn ?: onGetStarted
 
-    val stageDraw = remember { Animatable(if (staticSnapshot) 1f else 0f) }
-    var stageRevealed by remember { mutableStateOf(staticSnapshot) }
-    var routeIndex by remember { mutableIntStateOf(0) }
-    var cycleProgress by remember { mutableFloatStateOf(if (staticSnapshot) 0.62f else 0f) }
-    var samplePortionsCount by remember { mutableIntStateOf(if (staticSnapshot) 1247 else 820) }
+    val heroProgress = remember { Animatable(if (staticSnapshot) 1f else 0f) }
+    var revealed by remember { mutableStateOf(staticSnapshot) }
 
     LaunchedEffect(staticSnapshot) {
         if (staticSnapshot) {
-            stageDraw.snapTo(1f)
-            stageRevealed = true
-            samplePortionsCount = 1247
-            cycleProgress = 0.62f
+            heroProgress.snapTo(1f)
+            revealed = true
             return@LaunchedEffect
         }
-        stageRevealed = true
-        stageDraw.animateTo(1f, tween(950, easing = ExpoOutEasing))
+        revealed = true
+        heroProgress.animateTo(1f, tween(820, easing = ExpoOutEasing))
     }
-
-    // Smooth tabular number count-up (explicitly labeled Sample / Simulated)
-    LaunchedEffect(staticSnapshot) {
-        if (staticSnapshot) return@LaunchedEffect
-        val anim = Animatable(820f)
-        anim.animateTo(1247f, tween(1150, delayMillis = 160, easing = ExpoOutEasing)) {
-            samplePortionsCount = value.toInt()
-        }
-    }
-
-    // Sample dispatch ticker loop synced cleanly with sweep progress bar
-    LaunchedEffect(staticSnapshot) {
-        if (staticSnapshot) return@LaunchedEffect
-        while (true) {
-            val sweepAnim = Animatable(0f)
-            sweepAnim.animateTo(1f, tween(3400, easing = LinearEasing)) {
-                cycleProgress = value
-            }
-            routeIndex = (routeIndex + 1) % simulatedDispatches.size
-            cycleProgress = 0f
-        }
-    }
-
-    // Subtle warm sheen pass on the primary Create Account button once hero settles
-    val sheenOffset = remember { Animatable(-0.6f) }
-    LaunchedEffect(reducedMotion) {
-        if (!reducedMotion) {
-            delay(750)
-            sheenOffset.animateTo(1.6f, tween(850, easing = SmoothEaseInOut))
-        }
-    }
-
-    val activeFrame = simulatedDispatches[routeIndex]
-    val livePulseTransition = rememberInfiniteTransition(label = "sampleDot")
-    val liveDotAlpha by livePulseTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900, easing = SmoothEaseInOut), RepeatMode.Reverse),
-        label = "sampleDotAlpha"
-    )
 
     val createInteraction = remember { MutableInteractionSource() }
-    val createPressed by createInteraction.collectIsPressedAsState()
-    val arrowShift by animateDpAsState(
-        targetValue = if (createPressed && !reducedMotion) 4.dp else 0.dp,
-        animationSpec = FoodBridgeMotion.gentleSpring(reducedMotion),
-        label = "createArrowShift"
-    )
     val loginInteraction = remember { MutableInteractionSource() }
 
     FoodBridgeTheme(darkTheme = false) {
@@ -692,262 +496,88 @@ fun OnboardingScreen(
                 .navigationBarsPadding()
         ) {
             val viewportHeight = maxHeight
-            val stageHeight = (viewportHeight * 0.34f).coerceIn(164.dp, 300.dp)
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = viewportHeight)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    // ── Top Navigation Brand Strip ────────────────────────────────
+                    // Clean Brand Header
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(AuthPalette.ForestGreen),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                FoodBridgeBridgeEmblem(
-                                    modifier = Modifier.size(18.dp),
-                                    color = AuthPalette.WarmIvory,
-                                    progress = stageDraw.value,
-                                    strokeDp = 1.6.dp
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "FOODBRIDGE",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = AuthPalette.Charcoal,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 2.sp
-                            )
-                        }
-
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(AuthPalette.IvorySurface)
-                                .border(1.dp, AuthPalette.Divider, RoundedCornerShape(50))
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(AuthPalette.ForestGreen),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            AuthPalette.Harvest.copy(
-                                                alpha = if (reducedMotion) 1f else liveDotAlpha
-                                            )
-                                        )
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "TRIVANDRUM · DEMO",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = AuthPalette.CharcoalMuted,
-                                    fontSize = 10.sp,
-                                    letterSpacing = 1.sp
-                                )
-                            }
+                            FoodBridgeBridgeEmblem(
+                                modifier = Modifier.size(18.dp),
+                                color = AuthPalette.WarmIvory,
+                                progress = 1f,
+                                strokeDp = 1.6.dp
+                            )
                         }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "FoodBridge",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = AuthPalette.Charcoal,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.2).sp
+                        )
                     }
 
-                    // ── Upper Dedicated Kinetic Dispatch Viewport ─────────────────
+                    // Forest Green Editorial Hero Card
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(stageHeight)
-                            .padding(horizontal = 16.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(AuthPalette.ForestGreen)
                     ) {
-                        DispatchStageCanvas(
-                            introDraw = stageDraw.value,
-                            cycleFraction = routeIndex / 3f + cycleProgress / 3f,
-                            reducedMotion = staticSnapshot,
-                            modifier = Modifier.fillMaxSize()
-                        )
-
-                        // Subtle coordinate tag anchored at bottom-right inside frame
-                        AnimatedContent(
-                            targetState = activeFrame.coordinates,
-                            transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
-                            label = "coordTicker",
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(end = 26.dp, bottom = 22.dp)
-                        ) { coords ->
-                            Text(
-                                text = coords,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = AuthPalette.CharcoalSoft,
-                                fontSize = 10.sp,
-                                letterSpacing = 0.8.sp
-                            )
-                        }
-                    }
-                }
-
-                // ── Bottom Editorial Typographic & Action Block ───────────────
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(top = 6.dp, bottom = 20.dp)
-                ) {
-                    MaskedBaselineReveal(stageRevealed, delayMs = 40, reducedMotion = reducedMotion) {
-                        Text(
-                            text = "THIRUVANANTHAPURAM SURPLUS COORDINATION",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AuthPalette.ForestGreen,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.2.sp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    MaskedBaselineReveal(stageRevealed, delayMs = 90, reducedMotion = reducedMotion) {
-                        Text(
-                            text = "Good food,",
-                            fontSize = 36.sp,
-                            lineHeight = 40.sp,
-                            fontWeight = FontWeight.Normal,
-                            letterSpacing = (-1.0).sp,
-                            color = AuthPalette.CharcoalMuted
-                        )
-                    }
-                    MaskedBaselineReveal(stageRevealed, delayMs = 160, reducedMotion = reducedMotion) {
-                        Text(
-                            text = "shared fairly.",
-                            fontSize = 40.sp,
-                            lineHeight = 44.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = (-1.2).sp,
-                            color = AuthPalette.ForestGreen,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    MaskedBaselineReveal(stageRevealed, delayMs = 230, reducedMotion = reducedMotion) {
-                        Text(
-                            text = "Connecting kitchens, volunteers, shelters, and eligible households through transparent, rules-based coordination.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = AuthPalette.CharcoalMuted,
-                            lineHeight = 20.sp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // Sample / Simulated Dispatch Ticker Card (FR-26, §20)
-                    MaskedBaselineReveal(stageRevealed, delayMs = 290, reducedMotion = reducedMotion) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(AuthPalette.IvorySurface)
-                                .border(1.dp, AuthPalette.Divider, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 22.dp, vertical = 22.dp)
                         ) {
-                            Row(
+                            FoodBridgeHeroIllustration(
+                                progress = heroProgress.value,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(AuthPalette.HarvestSoft)
-                                        .border(1.dp, AuthPalette.Harvest.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
-                                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = "SAMPLE / SIMULATED",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = AuthPalette.HarvestInk,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 9.5.sp,
-                                        letterSpacing = 0.8.sp
-                                    )
-                                }
+                                    .height(152.dp)
+                            )
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            MaskedBaselineReveal(revealed, delayMs = 60, reducedMotion = reducedMotion) {
                                 Text(
-                                    text = "%,d SAMPLE PORTIONS".format(samplePortionsCount),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = AuthPalette.Charcoal,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 10.5.sp,
-                                    letterSpacing = 0.6.sp
+                                    text = "Surplus food,\nshared with dignity.",
+                                    fontSize = 32.sp,
+                                    lineHeight = 36.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.8).sp,
+                                    color = AuthPalette.WarmIvory,
+                                    modifier = Modifier.semantics { heading() }
                                 )
                             }
 
-                            HorizontalDivider(color = AuthPalette.Divider, thickness = 1.dp)
+                            Spacer(modifier = Modifier.height(10.dp))
 
-                            AnimatedContent(
-                                targetState = activeFrame,
-                                transitionSpec = {
-                                    if (reducedMotion) {
-                                        fadeIn(snap()) togetherWith fadeOut(snap())
-                                    } else {
-                                        (fadeIn(tween(260, easing = ExpoOutEasing)) +
-                                            slideInVertically(tween(300, easing = ExpoOutEasing)) { it / 2 }) togetherWith
-                                            (fadeOut(tween(150)) +
-                                                slideOutVertically(tween(200)) { -it / 2 })
-                                    }
-                                },
-                                label = "liveRouteFrame"
-                            ) { frame ->
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 11.dp)
-                                ) {
-                                    Text(
-                                        text = frame.route,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = AuthPalette.Charcoal,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = frame.meta,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = AuthPalette.CharcoalSoft,
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            // Synchronized hairline progress sweep along bottom card border
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(2.dp)
-                                    .background(AuthPalette.Divider)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(if (reducedMotion) 1f else cycleProgress)
-                                        .background(AuthPalette.ForestGreen)
+                            MaskedBaselineReveal(revealed, delayMs = 140, reducedMotion = reducedMotion) {
+                                Text(
+                                    text = "Connect extra meals from kitchens and homes with nearby shelters, eligible households, and volunteers.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = AuthPalette.WarmIvory.copy(alpha = 0.86f),
+                                    lineHeight = 21.sp
                                 )
                             }
                         }
@@ -955,99 +585,80 @@ fun OnboardingScreen(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    // Two Hero Action Buttons: Create Account + Log In
-                    MaskedBaselineReveal(stageRevealed, delayMs = 340, reducedMotion = reducedMotion) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min)
-                                    .calmPressScale(createInteraction)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(AuthPalette.ForestGreen)
-                            ) {
-                                // Subtle warm sheen pass on arrival
-                                Canvas(modifier = Modifier.matchParentSize()) {
-                                    val sheen = sheenOffset.value
-                                    if (!reducedMotion && sheen in -0.5f..1.5f) {
-                                        val startX = size.width * sheen
-                                        drawRect(
-                                            brush = Brush.linearGradient(
-                                                colors = listOf(
-                                                    Color.Transparent,
-                                                    AuthPalette.WarmIvory.copy(alpha = 0.22f),
-                                                    Color.Transparent
-                                                ),
-                                                start = Offset(startX - 80f, 0f),
-                                                end = Offset(startX + 80f, size.height)
-                                            )
-                                        )
-                                    }
-                                }
+                    // Three calm hairline-separated value propositions
+                    HeroValueRow(
+                        icon = Icons.Default.PhotoCamera,
+                        title = "List in minutes",
+                        description = "Add a photo, confirm food details and timing, and choose who can claim."
+                    )
+                    HorizontalDivider(color = AuthPalette.Divider, thickness = 1.dp)
+                    HeroValueRow(
+                        icon = Icons.Default.Balance,
+                        title = "Matched transparently",
+                        description = "Ranked by distance, urgency, and capacity with clear rules."
+                    )
+                    HorizontalDivider(color = AuthPalette.Divider, thickness = 1.dp)
+                    HeroValueRow(
+                        icon = Icons.Default.Lock,
+                        title = "Private by default",
+                        description = "No public individual directory. Exact addresses unlock only for active pickups."
+                    )
+                }
 
-                                Button(
-                                    onClick = handleCreateAccount,
-                                    interactionSource = createInteraction,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 56.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color.Transparent,
-                                        contentColor = AuthPalette.WarmIvory
-                                    ),
-                                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp)
-                                ) {
-                                    Text(
-                                        text = "Create Account",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp,
-                                        letterSpacing = 0.1.sp
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(18.dp)
-                                            .offset { IntOffset(arrowShift.roundToPx(), 0) }
-                                    )
-                                }
-                            }
-
-                            OutlinedButton(
-                                onClick = handleLogIn,
-                                interactionSource = loginInteraction,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 54.dp)
-                                    .calmPressScale(loginInteraction),
-                                shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, AuthPalette.ForestGreen.copy(alpha = 0.45f)),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = AuthPalette.IvorySurface,
-                                    contentColor = AuthPalette.ForestGreen
-                                )
-                            ) {
-                                Text(
-                                    text = "Log In",
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 15.5.sp,
-                                    letterSpacing = 0.1.sp
-                                )
-                            }
-                        }
+                // Bottom Primary Actions
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 24.dp, bottom = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = handleCreateAccount,
+                        interactionSource = createInteraction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 54.dp)
+                            .calmPressScale(createInteraction),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AuthPalette.ForestGreen,
+                            contentColor = AuthPalette.WarmIvory
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp)
+                    ) {
+                        Text(
+                            text = "Create Account",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.5.sp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Sample figures for demonstration only · Offline demo roles inside Log In",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AuthPalette.CharcoalSoft,
-                        fontWeight = FontWeight.Normal,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    OutlinedButton(
+                        onClick = handleLogIn,
+                        interactionSource = loginInteraction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 52.dp)
+                            .calmPressScale(loginInteraction),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, AuthPalette.Divider),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = AuthPalette.IvorySurface,
+                            contentColor = AuthPalette.ForestGreen
+                        )
+                    ) {
+                        Text(
+                            text = "Log In",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.5.sp
+                        )
+                    }
                 }
             }
         }
@@ -1058,57 +669,12 @@ fun OnboardingScreen(
 // 3. LOGIN & ACCOUNT CREATION SCREEN — Warm Ivory Editorial
 // ==========================================
 
-/**
- * Calm architectural horizon linework placed subtly behind the Auth top header.
- */
 @Composable
 private fun AuthHeaderAtmosphere(
     reducedMotion: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val infinite = rememberInfiniteTransition(label = "authAtmo")
-    val wavePhase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
-        label = "authWave"
-    )
-    val arcPath = remember { Path() }
-
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val t = if (reducedMotion) 0.4f else wavePhase
-
-        drawRect(color = AuthPalette.SageSoft.copy(alpha = 0.65f))
-        drawLine(
-            color = AuthPalette.Divider,
-            start = Offset(0f, h - 1f),
-            end = Offset(w, h - 1f),
-            strokeWidth = 1f
-        )
-
-        // Two subtle rhythmic bridge horizon lines in Sage
-        repeat(2) { layer ->
-            arcPath.reset()
-            val baseY = h * (0.58f + layer * 0.14f)
-            val amp = h * (0.12f - layer * 0.03f)
-            arcPath.moveTo(0f, baseY + sin(t + layer) * amp)
-            var x = 0f
-            val step = w / 24f
-            while (x <= w + step) {
-                val nx = x / w
-                val y = baseY + sin(nx * PI.toFloat() * 1.6f + t + layer * 1.1f) * amp
-                arcPath.lineTo(x, y)
-                x += step
-            }
-            drawPath(
-                path = arcPath,
-                color = AuthPalette.Sage.copy(alpha = if (layer == 0) 0.48f else 0.30f),
-                style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
-            )
-        }
-    }
+    Box(modifier = modifier.background(AuthPalette.WarmIvory))
 }
 
 /**
@@ -1614,8 +1180,6 @@ internal fun LoginScreenContent(
     AuthSystemBars(lightBars = true, restoreLightBars = restoreLightBars)
 
     var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
-    // Offline demo roles remain immediately discoverable on Sign In.
-    var showSandboxSection by remember { mutableStateOf(true) }
 
     // Log-in state
     var phoneOrEmail by remember { mutableStateOf("") }
@@ -1707,11 +1271,10 @@ internal fun LoginScreenContent(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "THIRUVANANTHAPURAM",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AuthPalette.CharcoalMuted,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.2.sp
+                            text = "FoodBridge",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = AuthPalette.Charcoal,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -1770,7 +1333,7 @@ internal fun LoginScreenContent(
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = if (tab == 0) {
-                                        "Sign in to coordinate pickups or explore any sample offline demo role."
+                                        "Sign in to list food, claim pickups, or coordinate deliveries."
                                     } else {
                                         "Choose how you participate — donor, organization, individual recipient, or volunteer."
                                     },
@@ -2164,301 +1727,11 @@ internal fun LoginScreenContent(
                             }
                         }
 
-                        // ── Instant Demo Roles Section (Sample / Simulated) ──
-                        Spacer(modifier = Modifier.height(28.dp))
-                        HorizontalDivider(color = AuthPalette.Divider)
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp)
-                                .clickable { showSandboxSection = !showSandboxSection }
-                                .padding(vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 12.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = "Explore Demo Roles",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = AuthPalette.Charcoal,
-                                        modifier = Modifier.semantics { heading() }
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(AuthPalette.HarvestSoft)
-                                            .border(0.8.dp, AuthPalette.Harvest.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = "SAMPLE",
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = AuthPalette.HarvestInk,
-                                            letterSpacing = 0.6.sp
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = "Simulated offline profiles · no account or password required",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = AuthPalette.CharcoalSoft
-                                )
-                            }
-                            Icon(
-                                imageVector = if (showSandboxSection) {
-                                    Icons.Default.ExpandLess
-                                } else {
-                                    Icons.Default.ExpandMore
-                                },
-                                contentDescription = if (showSandboxSection) {
-                                    "Collapse offline demo roles"
-                                } else {
-                                    "Expand offline demo roles"
-                                },
-                                tint = AuthPalette.CharcoalMuted,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        AnimatedVisibility(
-                            visible = showSandboxSection,
-                            enter = if (reducedMotion) {
-                                fadeIn(snap())
-                            } else {
-                                fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 8 }
-                            },
-                            exit = fadeOut(if (reducedMotion) snap() else tween(140))
-                        ) {
-                            Column {
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Text(
-                                    text = "SAMPLE LOCAL SERVER ACCOUNTS",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = AuthPalette.CharcoalSoft,
-                                    letterSpacing = 1.sp,
-                                    modifier = Modifier.padding(bottom = 8.dp)
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    listOf(
-                                        Triple("Household", "+919847066666", "home123"),
-                                        Triple("Business", "+919847011111", "donor123"),
-                                        Triple("Shelter", "+919847022222", "shelter123")
-                                    ).forEach { (label, phone, pwd) ->
-                                        Box(
-                                            modifier = Modifier
-                                                .defaultMinSize(minHeight = 48.dp)
-                                                .clickable {
-                                                    activeTab = 0
-                                                    phoneOrEmail = phone
-                                                    password = pwd
-                                                    onClearMessages()
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(50))
-                                                    .background(AuthPalette.IvorySurface)
-                                                    .border(1.dp, AuthPalette.Divider, RoundedCornerShape(50))
-                                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = label,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = AuthPalette.Charcoal
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                val demoPersonas = listOf(
-                                    DemoPersonaItem(
-                                        name = "Anjali Menon",
-                                        subtitle = "Individual Donor · Kowdiar",
-                                        badge = "Household",
-                                        icon = Icons.Default.Home,
-                                        roleKey = "INDIVIDUAL"
-                                    ),
-                                    DemoPersonaItem(
-                                        name = "Biju Thomas",
-                                        subtitle = "Business Donor · Azad Kitchen, Palayam",
-                                        badge = "Business",
-                                        icon = Icons.Default.Restaurant,
-                                        roleKey = "DONOR"
-                                    ),
-                                    DemoPersonaItem(
-                                        name = "Fr. Mathews George",
-                                        subtitle = "Recipient Org · Karunalayam Trust, Pattom",
-                                        badge = "Shelter",
-                                        icon = Icons.Default.VolunteerActivism,
-                                        roleKey = "RECIPIENT"
-                                    ),
-                                    DemoPersonaItem(
-                                        name = "Meenu Suresh",
-                                        subtitle = "Individual Recipient · Kowdiar (area only, private)",
-                                        badge = "Private",
-                                        icon = Icons.Default.Lock,
-                                        roleKey = "INDIVIDUAL_RECIPIENT"
-                                    ),
-                                    DemoPersonaItem(
-                                        name = "Vineeth Krishnan",
-                                        subtitle = "Volunteer · Kazhakkoottam",
-                                        badge = "Volunteer",
-                                        icon = Icons.Default.DirectionsCar,
-                                        roleKey = "VOLUNTEER"
-                                    ),
-                                    DemoPersonaItem(
-                                        name = "Nithya Rajendran",
-                                        subtitle = "Admin · Review & Safety Officer",
-                                        badge = "Admin",
-                                        icon = Icons.Default.Shield,
-                                        roleKey = "ADMIN"
-                                    )
-                                )
-
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    demoPersonas.forEach { persona ->
-                                        EditorialDemoPersonaCard(
-                                            name = persona.name,
-                                            role = persona.subtitle,
-                                            badge = persona.badge,
-                                            icon = persona.icon,
-                                            onClick = { onEnterDemoMode(persona.roleKey) }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
                         Spacer(modifier = Modifier.navigationBarsPadding())
                         Spacer(modifier = Modifier.height(24.dp))
                     }
                 }
             }
-        }
-    }
-}
-
-private data class DemoPersonaItem(
-    val name: String,
-    val subtitle: String,
-    val badge: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val roleKey: String
-)
-
-/** Tactile editorial demo persona card for offline role exploration. */
-@Composable
-private fun EditorialDemoPersonaCard(
-    name: String,
-    role: String,
-    badge: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 62.dp)
-            .calmPressScale(interactionSource)
-            .clip(RoundedCornerShape(14.dp))
-            .background(AuthPalette.IvorySurface)
-            .border(1.dp, AuthPalette.Divider, RoundedCornerShape(14.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = androidx.compose.foundation.LocalIndication.current,
-                onClick = onClick
-            )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(AuthPalette.SageSoft),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = AuthPalette.ForestGreen,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = name,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.5.sp,
-                        color = AuthPalette.Charcoal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(AuthPalette.IvorySoft)
-                            .border(0.8.dp, AuthPalette.Divider, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = badge,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = AuthPalette.ForestGreen
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = role,
-                    fontSize = 12.sp,
-                    color = AuthPalette.CharcoalSoft,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = "Open $name sample demo",
-                tint = AuthPalette.ForestGreen,
-                modifier = Modifier.size(16.dp)
-            )
         }
     }
 }

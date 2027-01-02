@@ -2,6 +2,14 @@
 
 All notable changes to **FoodBridge** are documented in this file.
 
+## [2.0.4] - 2027-01-02
+
+### Editorial Hero & Production UI Polish
+- **New Editorial Hero (`OnboardingScreen`)**: Replaced the wireframe radar canvas, pulsing dot, fake portions ticker, and button sheen sweep with a calm Forest Green hero card featuring a custom flat bridge/horizon illustration, bold headline (`"Surplus food, shared with dignity."`), and three hairline-separated value rows.
+- **Demo Accounts Removed**: Removed the `"Explore Demo Roles"` accordion, quick-fill local server accounts, all 6 persona cards, `"Demo Role Switcher"` dropdown, `"Offline Sandbox Role Switcher"`, and home-screen demo/simulated banners. Set `SEED_DEMO_ON_START: "0"` in [render.yaml](render.yaml).
+- **In-Development UI Removed**: Removed the `"Backend Server Connection"` / `"API Base URL"` / `"Test Live Connection"` card from `ProfileSettingsScreen`, stripped all leaked `(FR-XX)` and `PRD v2.0` requirement IDs from user-facing text, replaced raw role codes with readable labels (e.g., `Household Donor`), removed `"Simulated alert •"` prefixes, and added a clean `FoodBridge · Version 2.0.4` footer.
+- **Release Build**: Android version `2.0.4` (`versionCode = 10`), signed APK at `ALL APKs/FoodBridge-v2.0.4.apk` and `FoodBridge.apk`.
+
 ## [2.0.3] - 2027-01-01
 
 ### Free Multi-Tier Auto Food Detection

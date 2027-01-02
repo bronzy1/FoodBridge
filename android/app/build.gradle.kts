@@ -24,8 +24,8 @@ android {
         applicationId = "org.foodbridge.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 9
-        versionName = "2.0.3"
+        versionCode = 10
+        versionName = "2.0.4"
 
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
 

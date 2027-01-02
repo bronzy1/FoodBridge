@@ -72,18 +72,8 @@ fun FoodBridgeTopBar(
     onNotificationClick: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    var showRoleMenu by remember { mutableStateOf(false) }
     val isOnline by FoodBridgeRepository.isBackendOnline.collectAsState()
     val notifications by FoodBridgeRepository.notifications.collectAsState()
-    val session by RetrofitClient.sessionManager.session.collectAsState()
-    val isDemoMode = session?.isDemoOffline ?: true
-    val canSwitchRoles = showRoleSwitcher && isDemoMode
-
-    val handleRoleSwitch: (String) -> Unit = { role ->
-        FoodBridgeRepository.switchRole(role)
-        onRoleChange?.invoke(role)
-        onRoleSwitched?.invoke(role)
-    }
 
     TopAppBar(
         title = {
@@ -96,31 +86,20 @@ fun FoodBridgeTopBar(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(
-                                when {
-                                    isOnline && isDarkTheme -> DarkSuccessText
-                                    isOnline -> SuccessGreen
-                                    else -> MaterialTheme.colorScheme.tertiary
-                                }
-                            )
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    val statusText = when {
-                        subtitle != null -> subtitle
-                        isOnline -> "Live Server Connected"
-                        isDemoMode -> "Demo Offline Mode"
-                        else -> "Offline • Cached View"
-                    }
+                val statusText = when {
+                    subtitle != null -> subtitle
+                    !isOnline -> "Offline — cached view"
+                    else -> null
+                }
+                if (statusText != null) {
                     Text(
                         text = statusText,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (!isOnline && subtitle == null) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -161,131 +140,6 @@ fun FoodBridgeTopBar(
                             contentDescription = "Notifications (${notifications.size})",
                             tint = MaterialTheme.colorScheme.primary
                         )
-                    }
-                }
-            }
-
-            // Role indicator pill (interactive dropdown only in Demo Offline mode)
-            if (showRoleSwitcher) {
-                Box {
-                    FilterChip(
-                        selected = true,
-                        onClick = { if (canSwitchRoles) showRoleMenu = true },
-                        label = {
-                            Text(
-                                text = currentRole,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp
-                            )
-                        },
-                        trailingIcon = if (canSwitchRoles) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.ArrowDropDown,
-                                    contentDescription = "Change demo role",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        } else null,
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = true,
-                            borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                            borderWidth = 1.dp
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .then(
-                                if (canSwitchRoles) Modifier.defaultMinSize(minHeight = 48.dp)
-                                else Modifier.height(32.dp)
-                            )
-                            .padding(end = 8.dp)
-                    )
-
-                    if (canSwitchRoles) {
-                        DropdownMenu(
-                            expanded = showRoleMenu,
-                            onDismissRequest = { showRoleMenu = false },
-                            modifier = Modifier.background(MaterialTheme.colorScheme.surface)
-                        ) {
-                            Text(
-                                text = "Demo Role Switcher",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                            )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text("Business Donor", fontWeight = FontWeight.Bold)
-                                        Text("Biju Thomas • Azad Kitchen, Palayam", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                },
-                                leadingIcon = { Icon(Icons.Default.Restaurant, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                                onClick = {
-                                    showRoleMenu = false
-                                    handleRoleSwitch("DONOR")
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text("Individual Donor", fontWeight = FontWeight.Bold)
-                                        Text("Anjali Menon • Kowdiar", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                },
-                                leadingIcon = { Icon(Icons.Default.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                                onClick = {
-                                    showRoleMenu = false
-                                    handleRoleSwitch("INDIVIDUAL")
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text("Recipient", fontWeight = FontWeight.Bold)
-                                        Text("Fr. Mathews • Karunalayam Trust", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                },
-                                leadingIcon = { Icon(Icons.Default.VolunteerActivism, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                                onClick = {
-                                    showRoleMenu = false
-                                    handleRoleSwitch("RECIPIENT")
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text("Volunteer", fontWeight = FontWeight.Bold)
-                                        Text("Vineeth Krishnan • Kazhakkoottam", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                },
-                                leadingIcon = { Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                                onClick = {
-                                    showRoleMenu = false
-                                    handleRoleSwitch("VOLUNTEER")
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text("Admin", fontWeight = FontWeight.Bold)
-                                        Text("Nithya Rajendran • Safety Officer", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                },
-                                leadingIcon = { Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                                onClick = {
-                                    showRoleMenu = false
-                                    handleRoleSwitch("ADMIN")
-                                }
-                            )
-                        }
                     }
                 }
             }
@@ -549,6 +403,28 @@ fun SafetyDisclaimerCard(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
+    if (compact) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Shield,
+                contentDescription = "Safety notice",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(15.dp)
+            )
+            Text(
+                text = "Verify temperature, packaging, and timing before every handoff.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        return
+    }
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -556,7 +432,7 @@ fun SafetyDisclaimerCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
-            modifier = Modifier.padding(if (compact) 12.dp else 14.dp),
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -581,16 +457,14 @@ fun SafetyDisclaimerCard(
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     fontWeight = FontWeight.SemiBold
                 )
-                if (!compact) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "FoodBridge does not certify food safety. Donors and recipients must inspect temperature, packaging, and timing before handoff.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        fontSize = 11.5.sp,
-                        lineHeight = 15.sp
-                    )
-                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "FoodBridge does not certify food safety. Donors and recipients must inspect temperature, packaging, and timing before handoff.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp
+                )
             }
         }
     }
@@ -1092,41 +966,21 @@ fun EditorialWelcomeHero(
             modifier = Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(
-                        text = eyebrow,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.76f),
-                        letterSpacing = 1.05.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(25.dp)
-                    )
-                }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = eyebrow.lowercase().replaceFirstChar { it.uppercase() },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f),
+                    letterSpacing = 0.2.sp
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.semantics { heading() }
+                )
             }
             Text(
                 text = subtitle,

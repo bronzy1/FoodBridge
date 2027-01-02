@@ -46,12 +46,6 @@ fun ImpactDashboardScreen(
     val uiState by impactViewModel.uiState.collectAsState()
     val session by RetrofitClient.sessionManager.session.collectAsState()
     val impact = uiState.metrics
-    val isSimulatedMode = (session?.isDemoOffline == true) ||
-        (impact?.statusLabel?.let {
-            it.contains("DEMO", ignoreCase = true) ||
-                it.contains("SIMULAT", ignoreCase = true) ||
-                it.contains("SAMPLE", ignoreCase = true)
-        } ?: true)
 
     val deliveredKg = if ((impact?.deliveredKg ?: 0.0) > 0.0 || (impact?.confirmedKg ?: 0.0) > 0.0) {
         maxOf(impact?.deliveredKg ?: 0.0, impact?.confirmedKg ?: 0.0)
@@ -74,7 +68,7 @@ fun ImpactDashboardScreen(
         topBar = {
             FoodBridgeTopBar(
                 title = "Impact Overview",
-                subtitle = if (isSimulatedMode) "Sample / Simulated Data • Delivered Only" else "Delivered Records Only",
+                subtitle = "Delivered records only",
                 currentRole = RetrofitClient.userRole,
                 onRoleChange = onRoleChange,
                 onNotificationClick = onNavigateToNotifications,
@@ -98,45 +92,6 @@ fun ImpactDashboardScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            if (isSimulatedMode) {
-                Surface(
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    shape = RoundedCornerShape(14.dp),
-                    border = CardDefaults.outlinedCardBorder().copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(
-                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
-                        )
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Science,
-                            contentDescription = "Sample or simulated data",
-                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Sample / Simulated Data",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer
-                            )
-                            Text(
-                                text = "Figures shown in demo/offline mode are illustrative sample records — not live real-world rescued meal totals or verified partnerships.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer
-                            )
-                        }
-                    }
-                }
-            }
-
             if (uiState.isOffline) {
                 OfflineStatusBanner(
                     message = "Offline mode: showing cached snapshot.",
@@ -145,7 +100,7 @@ fun ImpactDashboardScreen(
             }
 
             EditorialWelcomeHero(
-                eyebrow = if (isSimulatedMode) "SIMULATED DELIVERED LEDGER" else "DELIVERED RESCUE LEDGER",
+                eyebrow = "Delivered ledger",
                 title = "$deliveredMealsEstimate est. meals",
                 subtitle = "Counts DELIVERED records only (${String.format("%.1f", deliveredKg)} kg delivered across ${impact?.completedRescuesCount ?: 0} completed handoffs).",
                 icon = Icons.Default.Inventory2
@@ -438,7 +393,7 @@ fun NotificationsScreen(
                             }
                             Text(notif.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                text = "Simulated alert • ${TimeUtils.formatShortDisplay(notif.timestamp)}",
+                                text = TimeUtils.formatShortDisplay(notif.timestamp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -463,11 +418,7 @@ fun ProfileSettingsScreen(
     val themeMode by RetrofitClient.sessionManager.themeMode.collectAsState()
     val reducedMotion by RetrofitClient.sessionManager.reducedMotionEnabled.collectAsState()
 
-    var serverUrl by remember { mutableStateOf(RetrofitClient.baseUrl) }
-    var isCheckingConnection by remember { mutableStateOf(false) }
-    var connectionStatusText by remember { mutableStateOf<String?>(null) }
-    val isOnline by FoodBridgeRepository.isBackendOnline.collectAsState()
-    val scope = rememberCoroutineScope()
+
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -519,9 +470,17 @@ fun ProfileSettingsScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        val categoryNote = session?.donorCategory?.let { " • $it" } ?: ""
+                        val friendlyRole = when (RetrofitClient.userRole.uppercase()) {
+                            "INDIVIDUAL" -> "Household Donor"
+                            "DONOR" -> "Business / Org Donor"
+                            "RECIPIENT" -> "Recipient Organization"
+                            "INDIVIDUAL_RECIPIENT" -> "Individual Recipient"
+                            "VOLUNTEER" -> "Volunteer"
+                            "ADMIN" -> "Administrator"
+                            else -> RetrofitClient.userRole.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+                        }
                         Text(
-                            text = "${RetrofitClient.userRole}$categoryNote",
+                            text = friendlyRole,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
@@ -626,104 +585,12 @@ fun ProfileSettingsScreen(
                 donorCategory = session?.donorCategory ?: if (RetrofitClient.userRole == "INDIVIDUAL") "INDIVIDUAL" else "BUSINESS"
             )
 
-            // Demo Role Switcher shown strictly inside explicit Demo Offline sessions
-            if (session?.isDemoOffline == true) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(16.dp),
-                    border = CardDefaults.outlinedCardBorder().copy(
-                        brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Offline Sandbox Role Switcher", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        @OptIn(ExperimentalLayoutApi::class)
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            listOf(
-                                "INDIVIDUAL" to "Household Donor",
-                                "DONOR" to "Business Donor",
-                                "RECIPIENT" to "Org Recipient",
-                                "INDIVIDUAL_RECIPIENT" to "Individual Recipient",
-                                "VOLUNTEER" to "Volunteer",
-                                "ADMIN" to "Admin"
-                            ).forEach { (role, label) ->
-                                FilterChip(
-                                    selected = RetrofitClient.userRole == role,
-                                    onClick = {
-                                        FoodBridgeRepository.switchRole(role)
-                                        onRoleChange(role)
-                                    },
-                                    label = { Text(label, fontSize = 12.sp) },
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
             // Notifications Shortcut
             EditorialOutlinedButton(
                 text = "Notification History",
                 icon = Icons.Default.Notifications,
                 onClick = onNavigateToNotifications
             )
-
-            // Server Endpoint Configuration
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(16.dp),
-                border = CardDefaults.outlinedCardBorder().copy(
-                    brush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.outline)
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Backend Server Connection", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text(
-                            text = if (isOnline) "ONLINE" else "STANDBY",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isOnline) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
-                        )
-                    }
-                    OutlinedTextField(
-                        value = serverUrl,
-                        onValueChange = {
-                            serverUrl = it
-                            RetrofitClient.baseUrl = it
-                        },
-                        label = { Text("API Base URL") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    EditorialPillButton(
-                        text = "Test Live Connection",
-                        isLoading = isCheckingConnection,
-                        onClick = {
-                            isCheckingConnection = true
-                            scope.launch {
-                                val ok = FoodBridgeRepository.checkBackendConnection()
-                                isCheckingConnection = false
-                                connectionStatusText = if (ok) "Connected to server cleanly." else "Unable to reach $serverUrl"
-                            }
-                        }
-                    )
-                    connectionStatusText?.let { status ->
-                        Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
 
             // Sign Out
             EditorialOutlinedButton(
@@ -736,7 +603,14 @@ fun ProfileSettingsScreen(
                 }
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Text(
+                text = "FoodBridge · Version 2.0.4",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

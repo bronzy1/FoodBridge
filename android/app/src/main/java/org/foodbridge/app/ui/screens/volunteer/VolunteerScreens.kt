@@ -115,34 +115,6 @@ fun VolunteerTaskFeedScreen(
                     }
                 }
 
-                item {
-                    val isDemo = RetrofitClient.sessionManager.currentSession?.isDemoOffline == true
-                    if (isDemo) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.tertiaryContainer,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Science,
-                                    contentDescription = "Sample data",
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "Sample / Simulated Data — demo assignments only.",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                            }
-                        }
-                    }
-                }
 
                 uiState.errorMessage?.let { err ->
                     item {
@@ -782,7 +754,7 @@ fun VolunteerAssignmentDetailScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        text = "Handoff Confirmation (FR-19)",
+                                        text = "Handoff Confirmation",
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -979,7 +951,7 @@ fun VolunteerAssignmentDetailScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Choose whether to escalate a failed delivery to the coordinator or request reassignment (FR-20).",
+                        text = "Choose whether to escalate a failed delivery to the coordinator or request reassignment.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
